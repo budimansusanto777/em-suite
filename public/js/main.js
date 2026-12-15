@@ -1,5 +1,6 @@
 import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
+import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
 import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
@@ -446,7 +447,7 @@ document.addEventListener('pointerup', () => {
 // ---------- Coming back to an open page ----------
 
 /** The report filter is the only input on a page whose value a redraw would lose. */
-const canRedraw = () => !dialog.open && !drag && !document.activeElement?.closest?.('[data-form=range]');
+const canRedraw = () => !dialog.open && !drag && !calendarOpen() && !document.activeElement?.closest?.('[data-form=range]');
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveNotes();
   else if (canRedraw()) load();

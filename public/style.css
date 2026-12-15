@@ -66,9 +66,8 @@ main { max-width: 1480px; margin: 0 auto; padding: 32px 28px 64px; }
 .item.away span { position: absolute; left: 0; bottom: 0; padding-left: 4px; }
 .types { display: grid; grid-template-columns: minmax(0, 1fr) 52px 150px auto; gap: 8px; align-items: center; }
 .types.sems { grid-template-columns: minmax(0, 1fr) 138px 138px auto; }
-.types input, .types select { width: 100%; min-height: 44px; padding: 6px 8px; border: 1px solid var(--muted); border-radius: 4px; background: #fff; }
 .types input[type=color] { padding: 4px; cursor: pointer; }
-:disabled, .types :disabled { cursor: not-allowed; color: var(--muted); background: #e3e9e6; }
+
 
 .types.engs { grid-template-columns: minmax(0, 1fr) 190px; }
 .types.engs.new { grid-template-columns: minmax(0, 1fr) 190px auto; align-items: end; }
@@ -105,7 +104,16 @@ dialog > .end { margin-top: 22px; }
 .addrow { display: flex; gap: 8px; align-items: end; margin-top: 8px; }
 .addrow label { flex: 1; }
 label.f { display: block; font-size: 14px; font-weight: 600; }
-label.f input, label.f select, label.f textarea { display: block; width: 100%; min-height: 44px; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 4px; background: #fff; font-weight: 400; }
+label.f input, label.f select, label.f textarea { display: block; margin-top: 4px; font-weight: 400; }
+label.f input, label.f select, label.f textarea, .types input, .types select { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 4px; background-color: #fff; }
+::placeholder { color: var(--muted); opacity: 1; }
+/* Safari ignores the height of a native select and shows no calendar icon, so both are drawn here. */
+select, input[type=date] { appearance: none; background-repeat: no-repeat; background-position: right 10px center; }
+label.f select, .types select { padding-right: 34px; text-overflow: ellipsis; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%2352605a' stroke-width='2'%3E%3Cpath d='m2 5 5 5 5-5'/%3E%3C/svg%3E"); }
+input[type=date] { text-align: left; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2352605a' stroke-width='1.5'%3E%3Cpath d='M2 3.5h12v10.5H2zM2 7h12M5 1v4M11 1v4'/%3E%3C/svg%3E"); }
+input[type=date]::-webkit-date-and-time-value { text-align: left; }
+input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointer; }
+button:disabled, label.f input:disabled, .types :disabled { cursor: not-allowed; color: var(--muted); -webkit-text-fill-color: var(--muted); opacity: 1; background-color: #e3e9e6; }
 .finish { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: 28px; }
 details { border-top: 1px solid var(--line); padding: 10px 0; }
 summary { min-height: 32px; font-weight: 600; }
@@ -158,3 +166,19 @@ td small.late { color: var(--late); }
   .types > input[type=text] { grid-column: 1 / -1; }
 }
 .footnote { max-width: 80ch; margin-top: 10px; font-size: 14px; }
+
+.cal { position: fixed; inset: auto; margin: 0; width: 316px; max-width: calc(100vw - 16px); padding: 12px; border: 1px solid var(--muted); border-radius: 6px; background: var(--surface); color: var(--ink); font-size: 15px; font-weight: 400; box-shadow: 0 8px 24px rgb(22 33 29 / .18); }
+.cal button { min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 4px; background: none; }
+.cal button:hover:enabled { background: #dde6e2; }
+.calhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+.calhead b { font-weight: 600; }
+.calhead button { font-size: 22px; line-height: 1; }
+.cal table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; }
+.cal th { padding: 4px 0; border: 0; font-size: 13px; font-weight: 400; color: var(--muted); text-align: center; }
+.cal td { padding: 0; border: 0; text-align: center; }
+.cal td button { width: 100%; min-width: 0; }
+.cal .other { color: var(--muted); }
+.cal [aria-current=date] { font-weight: 700; box-shadow: inset 0 0 0 1px var(--okr); }
+.cal td [aria-pressed=true], .cal td [aria-pressed=true]:hover:enabled { background: var(--okr); color: #fff; font-weight: 600; }
+.cal button:disabled { background: none; color: var(--muted); text-decoration: line-through; }
+.cal .caltoday { width: 100%; margin-top: 6px; font-weight: 600; color: var(--okr); }
