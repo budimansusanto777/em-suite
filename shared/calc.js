@@ -78,3 +78,14 @@ export function okrCondition(conditions) {
 }
 
 export const exceedsSemester = (item, semester) => Boolean(semester) && (item.doneOn ?? item.currentEnd) > semester.end;
+
+/** What a 1 on 1 lists: work to discuss, and work finished outside a meeting since the last one. */
+export function meetingItems(state, meeting) {
+  const mine = state.items.filter((i) => i.engineerId === meeting.engineerId && !isAway(state, i));
+  const discussed = (i) => meeting.topics.some((t) => t.itemId === i.id);
+  const horizon = addDays(meeting.date, 7);
+  return {
+    open: mine.filter((i) => discussed(i) || (!i.doneOn && i.start <= horizon)),
+    doneBetween: mine.filter((i) => i.doneOn && !i.doneReported && !discussed(i)),
+  };
+}
