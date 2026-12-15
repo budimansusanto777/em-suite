@@ -1,6 +1,6 @@
-import { isAway, itemLabel } from '../../shared/calc.js';
+import { isAway, isDeprio, itemLabel, openHold, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
-import { byId, esc, fmt, okrName, opts, progressLine, projectsOf, statusText, stepCount, stepList } from './ui.js';
+import { byId, esc, fmt, okrName, opts, progressLine, projectsOf, statusLine, statusText, stepCount, stepList } from './ui.js';
 
 const title = (text) => `<h2 id="dlgT">${esc(text)}</h2>`;
 const error = '<p class="late" role="alert" data-error hidden></p>';
@@ -22,7 +22,7 @@ const bodyFields = (item) => `<div id="body" class="fields"><label class="f">Des
 export function itemForm(state, { okrId, engineerId, start, end }) {
   const types = state.types.filter((t) => !t.builtin || state.okrs.length);
   const type = okrId ? types.find((t) => t.builtin) : types.find((t) => !t.builtin && !t.away) ?? types[0];
-  const open = state.items.filter((i) => i.okrId && !i.doneOn);
+  const open = state.items.filter((i) => i.okrId && !i.doneOn && !isDeprio(i));
   return form('item', null, `${title(okrId ? 'Tambah project' : 'Tambah jadwal')}
     <label class="f">Jenis<select name="typeId" id="type">${opts(types.map((t) => [t.id, t.name]), type?.id)}</select></label>
     ${okrField(state, okrId)}
@@ -58,12 +58,12 @@ export function itemDetail(state, item, today) {
   const close = '<button class="btn" data-act="close">Tutup</button>';
   if (away) return `${head}${error}<div class="end">${close}${button('deleteItem', 'Hapus')}${button('edit', 'Ubah', true)}</div>`;
 
-  const undo = !item.doneOn && activeHistory(item).length;
+  const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
   const actions = item.doneOn
     ? button('finishItem', 'Ubah tanggal selesai') + button('reopen', 'Buka lagi')
-    : button('finishItem', 'Tandai selesai') + button('target', 'Ubah target', true);
+    : button('finishItem', 'Tandai selesai') + (planned ? button('target', 'Ubah target', true) : '');
   return `${head}${okr ? `<p>Bagian dari ${esc(okrName(okr))}</p>` : ''}
-    <p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}
+    ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}
     <p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'Belum ada task Phabricator'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Ubah nomor task' : 'Isi nomor task'}</button>`}</p>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     ${item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
@@ -80,6 +80,26 @@ export function targetForm(state, item, today) {
     <label class="f">Target baru<input type="date" name="to" min="${item.start}" value="${addWeekdays(from, 3)}" required></label>
     <label class="f">Tergeser oleh<select name="causeItemId"><option value="">Tidak ada</option>${opts(causes.map((i) => [i.id, itemLabel(state, i)]))}</select></label>
     <label class="f">Alasan<textarea name="reason" rows="2" placeholder="Wajib diisi kalau tidak tergeser jadwal lain"></textarea></label>`, 'Simpan target baru');
+}
+
+/** The new target when a deprio ends: the old one plus the weekdays on hold, unless the deprio only started today. */
+function resumeTarget(item, hold, today) {
+  const days = workdays(hold.from, addDays(today, -1), []), moved = addWeekdays(item.currentEnd, days);
+  if (!days) return item.currentEnd;
+  return moved < today ? today : moved;
+}
+
+export function statusForm(item, today) {
+  const hold = openHold(item), kind = hold?.kind ?? '', auto = statusOf({ ...item, holds: [] }, today);
+  const choice = (value, name, hint) => `<label><input type="radio" name="kind" value="${value}"${kind === value ? ' checked' : ''}><span>${name}<small>${hint}</small></span></label>`;
+  return form('status', item.id, `${title(`Ubah status ${item.title}`)}
+    <fieldset class="choice"><legend>Status</legend>
+      ${choice('', `Otomatis, sekarang ${auto}`, 'Mengikuti tanggal mulai dan tombol Selesai.')}
+      ${choice('blocked', 'Blocked', 'Tertahan pihak lain. Target tetap berlaku.')}
+      ${choice('deprio', 'Deprio', 'Sengaja ditunda. Tidak masuk persentase, tertinggal, atau meleset.')}</fieldset>
+    <label class="f" id="whyF">Alasan<textarea name="reason" rows="2" required>${esc(hold?.reason)}</textarea></label>
+    ${kind === 'deprio' ? `<label class="f" id="resumeF">Target setelah dilanjutkan<input type="date" name="to" min="${item.start}" value="${resumeTarget(item, hold, today)}" required>
+      <small class="muted">Target lama ${fmt(item.currentEnd)}. Mundurnya tercatat karena deprio, bukan meleset.</small></label>` : ''}`, 'Simpan status');
 }
 
 export const finishForm = (item, today) => form('finish', item.id, `${title(`${item.title} selesai`)}

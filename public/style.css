@@ -1,6 +1,7 @@
 :root {
   --bg: #e9eeec; --surface: #fbfcfb; --ink: #16211d; --muted: #52605a; --line: #c9d3cf;
   --okr: #0f5c4d; --adhoc: #d39a2d; --late: #b93518;
+  --st-done: #12805f; --st-going: #3d86c6; --st-blocked: #b93518; --st-deprio: #a3aeaa;
   --font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -15,8 +16,8 @@ h2 { font-size: 18px; font-weight: 600; }
 .late { color: var(--late); font-weight: 600; }
 
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 28px; background: var(--ink); color: #fff; }
-nav { display: flex; gap: 4px; }
-nav button { min-height: 44px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: #c4d0cb; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav button { white-space: nowrap; min-height: 44px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: #c4d0cb; }
 nav button:hover { color: #fff; }
 nav button[aria-current=page] { color: #fff; border-color: var(--adhoc); font-weight: 600; }
 header p { margin-left: auto; font-size: 13px; color: #c4d0cb; }
@@ -156,6 +157,8 @@ td small.late { color: var(--late); }
   header, main { padding-left: 16px; padding-right: 16px; }
   header p { margin-left: 0; }
   h1 { font-size: 22px; }
+  nav { gap: 2px; }
+  nav button { padding: 0 8px; font-size: 14px; }
   .row { grid-template-columns: 112px 1fr; }
   .who { padding: 12px 10px; }
   .meet { grid-template-columns: minmax(0, 1fr); gap: 24px; }
@@ -182,3 +185,46 @@ td small.late { color: var(--late); }
 .cal td [aria-pressed=true], .cal td [aria-pressed=true]:hover:enabled { background: var(--okr); color: #fff; font-weight: 600; }
 .cal button:disabled { background: none; color: var(--muted); text-decoration: line-through; }
 .cal .caltoday { width: 100%; margin-top: 6px; font-weight: 600; color: var(--okr); }
+
+/* Status colours are one set everywhere, checked for colour-blind readers. The name is always written too. */
+.st-done { background: var(--st-done); fill: var(--st-done); }
+.st-going { background: var(--st-going); fill: var(--st-going); }
+.st-blocked { background: var(--st-blocked); fill: var(--st-blocked); }
+.st-deprio { background: var(--st-deprio); fill: var(--st-deprio); }
+.st-wait { background: var(--surface); fill: var(--surface); box-shadow: inset 0 0 0 1px var(--muted); }
+.st { display: inline-flex; align-items: center; gap: 8px; }
+.st i { flex: none; width: 10px; height: 10px; }
+
+.dash .viewbar { margin: 20px 0 0; }
+.charts { display: flex; flex-wrap: wrap; gap: 32px 72px; margin-top: 28px; }
+.pie { display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; margin-top: 12px; }
+.pie svg { flex: none; width: 220px; height: 220px; }
+.pie path { cursor: pointer; stroke: var(--bg); stroke-width: 2; }
+.pie path.st-wait { stroke: var(--muted); stroke-width: 1; }
+.pie text { fill: var(--ink); font: 600 15px var(--font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.pie text.n:not(.dark) { fill: #fff; }
+.pie text.total { font-size: 34px; }
+.pie text.unit { fill: var(--muted); font-size: 14px; font-weight: 400; }
+.counts { display: grid; gap: 4px; }
+.counts .btn { display: flex; align-items: center; gap: 10px; min-width: 170px; }
+.counts .btn i { width: 12px; height: 12px; }
+.counts .btn b { margin-left: auto; font-variant-numeric: tabular-nums; }
+.perhead { flex: 1 1 300px; max-width: 640px; }
+.perhead ul { display: grid; gap: 14px; margin: 12px 0 0; padding: 0; list-style: none; }
+.perhead li { display: grid; grid-template-columns: minmax(72px, 110px) minmax(0, 1fr); gap: 12px; align-items: center; }
+.perhead li > span { overflow-wrap: anywhere; }
+.stack { display: flex; gap: 2px; }
+.stack button { min-width: 0; height: 28px; padding: 0; border: 0; color: #fff; font-size: 13px; font-weight: 600; }
+.stack button.dark { color: var(--ink); }
+.dim { opacity: .25; }
+.attention { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
+.dash .report { margin-top: 28px; }
+.dash th small { display: block; font-weight: 400; color: var(--muted); }
+.dash td small { max-width: 38ch; overflow-wrap: anywhere; }
+
+.choice { display: grid; margin: 0; padding: 0; border: 0; }
+.choice legend { padding: 0; font-size: 14px; font-weight: 600; }
+.choice label { display: flex; align-items: flex-start; gap: 10px; padding: 8px 0; cursor: pointer; }
+.choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--okr); }
+.choice small, label.f small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+label.f small { margin-top: 6px; }

@@ -5,7 +5,7 @@ import { byId, esc, fmt, meter, okrName, opts, projectsOf, semesterOf } from '..
 
 export const defaultSemester = (state, today) => state.semesters.find((s) => s.start <= today && today <= s.end)?.id ?? null;
 
-const TONE = { Meleset: 'late', Tertinggal: 'warn' };
+const TONE = { Meleset: 'late', Tertinggal: 'warn', Deprio: 'muted' };
 const tag = (text) => `<span class="${TONE[text] ?? ''}">${text}</span>`;
 const endOf = (item) => item.doneOn ?? item.currentEnd;
 
@@ -42,6 +42,6 @@ export function renderOkr(state, view, today) {
     <div class="viewbar"><label class="f">Semester<select id="okrSemester"><option value="">Semua semester</option>${opts(state.semesters.map((s) => [s.id, s.name]), semesterId)}</select></label>
       <button class="btn" data-act="semesters">Kelola semester</button></div>
     ${okrs.length ? `<div class="report" tabindex="0" role="region" aria-label="Progress OKR"><table><thead><tr><th>OKR dan project</th><th>Engineer</th><th>Progress</th><th>Waktu terpakai</th><th>Target</th><th>Kondisi</th></tr></thead>${okrs.map(group).join('')}</table></div>
-      <p class="muted footnote">Progress dihitung dari checklist. Garis tegak menandai waktu terpakai. Tertinggal berarti waktu terpakai minimal ${LAG_POINTS} poin di atas progress. Kondisi OKR mengikuti project yang paling bermasalah.</p>`
+      <p class="muted footnote">Progress dihitung dari checklist, tanpa project deprio. Garis tegak menandai waktu terpakai. Tertinggal berarti waktu terpakai minimal ${LAG_POINTS} poin di atas progress. Kondisi OKR mengikuti project yang paling bermasalah.</p>`
     : `<p class="muted">Tambah OKR${state.okrs.length ? ' atau pilih semester lain' : ' untuk mulai'}.</p>`}`;
 }

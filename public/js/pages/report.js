@@ -1,4 +1,4 @@
-import { actualDays, awayRanges, isAway, itemLabel, progress } from '../../../shared/calc.js';
+import { actualDays, awayRanges, isAway, itemLabel, openHold, progress, statusOf } from '../../../shared/calc.js';
 import { addDays, weekdaysAfter } from '../../../shared/dates.js';
 import { byId, esc, fmt, opts, semesterOf, stepCount } from '../ui.js';
 
@@ -35,7 +35,7 @@ export function renderReport(state, chosen, today) {
     const semester = semesterOf(state, i), value = progress(i);
     return `<tr><td><button class="link" data-act="detail" data-v="${i.id}">${esc(itemLabel(state, i))}</button><small>${fmt(i.start)} sampai ${fmt(i.plannedEnd)}${semester ? `. ${esc(semester.name)}` : ''}</small></td>
       <td class="num">${i.estimate} hari</td><td class="num">${i.start > today ? 'Belum mulai' : `${actual(i)} hari${i.doneOn ? '' : '<small>sampai hari ini</small>'}`}</td><td>${gap(i)}</td>
-      <td>${i.doneOn ? `Selesai ${fmt(i.doneOn)}` : `${i.start > today ? 'Terjadwal' : 'Berjalan'}, target ${fmt(i.currentEnd)}`}</td>
+      <td>${i.doneOn ? `Selesai ${fmt(i.doneOn)}` : `${openHold(i) ? statusOf(i, today) : i.start > today ? 'Terjadwal' : 'Berjalan'}, target ${fmt(i.currentEnd)}`}</td>
       <td>${value === null ? 'Belum ada checklist' : `${value}%${i.steps.length && !i.doneOn ? `<small>${stepCount(i)} langkah</small>` : ''}`}</td></tr>`;
   }
 

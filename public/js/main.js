@@ -2,6 +2,7 @@ import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
+import { renderDashboard } from './pages/dashboard.js';
 import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
 import { defaultRange, rangeError, renderReport } from './pages/report.js';
@@ -15,6 +16,7 @@ const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
   okr: { name: 'OKR', render: renderOkr, view: null },
+  dash: { name: 'Dashboard', render: renderDashboard, view: { semesterId: undefined, engineerId: null, filter: null } },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
   report: { name: 'Laporan', render: renderReport, view: { engineerId: null } },
 };
@@ -62,6 +64,7 @@ async function load() {
   if (result.error) return showNotice(result.error, true);
   state = result.state;
   pages.okr.view ??= { semesterId: defaultSemester(state, todayLocal()) };
+  if (pages.dash.view.semesterId === undefined) pages.dash.view.semesterId = defaultSemester(state, todayLocal());
   showNotice('');
   render();
 }
@@ -192,6 +195,13 @@ function openItemForm(preset) {
   syncType();
 }
 
+/** Shows the reason for a hold, and the new target only when a deprio ends. */
+function syncStatus(form) {
+  const kind = form.elements.kind.value, resume = $('#resumeF');
+  $('#whyF').hidden = form.elements.reason.disabled = !kind;
+  if (resume) resume.hidden = form.elements.to.disabled = kind === 'deprio';
+}
+
 /** Shows only the fields that the chosen type uses. */
 function syncType() {
   const form = $('#type').form, type = byId(state.types, Number($('#type').value));
@@ -255,6 +265,7 @@ const submits = {
     return ['updateItem', { id, start, plannedEnd, ...v, okrId: idOrNull(v.okrId), engineerId: Number(v.engineerId), steps: lines(v.steps) }];
   },
   target: (v, id) => ['setTarget', { id, to: v.to, reason: v.reason, causeItemId: idOrNull(v.causeItemId) }],
+  status: (v, id) => ['setStatus', { id, kind: v.kind || null, reason: v.reason, to: v.to }],
   finish: (v, id) => ['finishItem', { id, doneOn: v.doneOn }],
   delete: (v, id) => ['deleteItem', { id, revertPushes: Boolean(v.revertPushes) }],
   phab: (v, id) => ['setPhabTask', { id, task: v.task }],
@@ -317,6 +328,16 @@ const actions = {
   detail: (v) => openDetail(Number(v)),
   edit: (v) => open(forms.editItemForm(state, byId(state.items, Number(v)))),
   target: (v) => open(forms.targetForm(state, byId(state.items, Number(v)), todayLocal())),
+  status: (v) => {
+    open(forms.statusForm(byId(state.items, Number(v)), todayLocal()));
+    syncStatus(dialog.querySelector('form'));
+  },
+  dashFilter: (v) => {
+    const { view } = pages.dash;
+    view.filter = view.filter === v ? null : v ?? null;
+    render();
+  },
+  dashSlice: (v) => actions.dashFilter(v),
   finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
   deleteItem: (v) => open(forms.deleteItemForm(state, byId(state.items, Number(v)))),
   phab: (v) => open(forms.phabForm(byId(state.items, Number(v)))),
@@ -365,6 +386,12 @@ document.addEventListener('change', (ev) => {
     pages.okr.view.semesterId = idOrNull(ev.target.value);
     render();
   }
+  const dashKey = { dashSemester: 'semesterId', dashEngineer: 'engineerId' }[ev.target.id];
+  if (dashKey) {
+    Object.assign(pages.dash.view, { [dashKey]: idOrNull(ev.target.value), filter: null });
+    render();
+  }
+  if (ev.target.name === 'kind') syncStatus(ev.target.form);
   const semester = ev.target.id === 'reportSemester' && byId(state.semesters, Number(ev.target.value));
   if (semester) {
     Object.assign(pages.report.view, { from: semester.start, to: semester.end });

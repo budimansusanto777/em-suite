@@ -13,7 +13,7 @@ test('angka keseluruhan, hanya project OKR', () => {
   const html = render(sampleState());
   // Steps: 2/3, 2/4, 1/3, 1/3. Item 3 has no checklist. Adhoc items 2 and 5 are left out.
   assert.equal(heading(html), 'Progress 46%. 1 project meleset, 2 tertinggal.');
-  assert.match(html, /6 dari 13 langkah checklist selesai\. 1 project tanpa checklist belum terhitung\. 2 OKR belum punya project\./);
+  assert.match(html, /6 dari 13 langkah checklist selesai\. 1 project tanpa checklist belum terhitung\. 1 OKR belum punya project\./);
   assert.deepEqual(['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio', 'Tertinggal', 'Meleset'].map((k) => count(html, k)), [0, 4, 0, 1, 0, 2, 1]);
   assert.deepEqual(rows(html).sort(), [1, 10, 3, 4, 6]);
 });
@@ -59,7 +59,7 @@ test('satu status saja tetap tergambar penuh', () => {
 test('semester atau engineer yang sudah dihapus kembali ke semua', () => {
   const html = render(sampleState(), { semesterId: 99, engineerId: 99 });
   assert.equal(rows(html).length, 5);
-  assert.match(html, /3 OKR belum punya project|2 OKR belum punya project/);
+  assert.match(html, /2 OKR belum punya project/);
 });
 
 test('belum ada project', () => {

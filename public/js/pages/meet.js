@@ -1,13 +1,13 @@
-import { itemLabel, meetingItems } from '../../../shared/calc.js';
+import { isDeprio, itemLabel, meetingItems } from '../../../shared/calc.js';
 import { nextMeetingDate } from '../../../shared/dates.js';
-import { byId, esc, fmt, noEngineers, openMeeting, progressLine, statusText, stepList } from '../ui.js';
+import { byId, esc, fmt, noEngineers, openMeeting, progressLine, statusLine, statusText, stepList } from '../ui.js';
 
 const OUTCOMES = { ok: 'Sesuai', late: 'Meleset', done: 'Selesai', done_between: 'Selesai di luar 1 on 1' };
 
 function task(state, meeting, item, today) {
   const outcome = item.doneOn ? 'done' : meeting.topics.find((t) => t.itemId === item.id)?.outcome;
-  const button = (act, key) => `<button class="btn" data-act="${act}" data-v="${item.id}" aria-pressed="${outcome === key}" aria-label="${OUTCOMES[key]}: ${esc(item.title)}"${key === 'late' && item.doneOn ? ' disabled' : ''}>${OUTCOMES[key]}</button>`;
-  return `<div class="task"><div><h3>${esc(itemLabel(state, item))}</h3><p>Target ${fmt(item.currentEnd)}. ${statusText(state, item, today)}</p>
+  const button = (act, key) => `<button class="btn" data-act="${act}" data-v="${item.id}" aria-pressed="${outcome === key}" aria-label="${OUTCOMES[key]}: ${esc(item.title)}"${key === 'late' && (item.doneOn || isDeprio(item)) ? ' disabled' : ''}>${OUTCOMES[key]}</button>`;
+  return `<div class="task"><div><h3>${esc(itemLabel(state, item))}</h3><p>Target ${fmt(item.currentEnd)}. ${statusText(state, item, today)}</p>${statusLine(item, today)}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}${progressLine(state, item, today)}
     <p>${item.phabTask ? `<span class="muted">Phabricator ${esc(item.phabTask)}</span>` : `Belum ada task Phabricator. <button class="link" data-act="phab" data-v="${item.id}">Isi nomor task</button>`}</p>${stepList(item)}</div>
     <div class="actions">${button('discussOk', 'ok')}${button('target', 'late')}${button('finishItem', 'done')}</div></div>`;
@@ -21,7 +21,7 @@ function action(state, meeting, a) {
 
 function past(state, meeting) {
   const percent = (value, text) => (value === null ? '' : `, ${text} ${value}%`);
-  const topics = meeting.topics.map((t) => `<li>${esc(t.label)}: ${OUTCOMES[t.outcome]}${percent(t.progress, 'progress')}${percent(t.used, 'waktu terpakai')}</li>`).join('');
+  const topics = meeting.topics.map((t) => `<li>${esc(t.label)}: ${OUTCOMES[t.outcome]}${['Blocked', 'Deprio'].includes(t.status) ? `, ${t.status}` : ''}${percent(t.progress, 'progress')}${percent(t.used, 'waktu terpakai')}</li>`).join('');
   const done = state.actions.filter((a) => a.doneMeetingId === meeting.id).map((a) => `<li>${esc(a.text)}</li>`).join('');
   return `<details><summary>${fmt(meeting.date)}</summary><p class="desc">${esc(meeting.note.trim() || 'Tanpa catatan.')}</p>
     ${topics ? `<h3>Yang dibahas</h3><ul class="hist">${topics}</ul>` : ''}${done ? `<h3>Action item selesai</h3><ul class="hist">${done}</ul>` : ''}</details>`;

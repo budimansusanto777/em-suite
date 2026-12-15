@@ -49,7 +49,7 @@ test('bahasan tersimpan apa adanya saat pertemuan ditutup', () => {
   discuss(db, { itemId: p, outcome: 'ok' });
   closeMeeting(db, { id: openOf(A).id }, TODAY);
   toggleStep(db, { id: get(p).steps[1].id, done: true });
-  assert.deepEqual(closedOf(A)[0].topics, [{ itemId: p, label: 'OKR-1: Project', outcome: 'ok', progress: 50, used: 40 }]);
+  assert.deepEqual(closedOf(A)[0].topics, [{ itemId: p, label: 'OKR-1: Project', outcome: 'ok', progress: 50, used: 40, status: 'Ongoing' }]);
 });
 
 test('hasil bahasan bisa diganti sebelum ditutup', () => {

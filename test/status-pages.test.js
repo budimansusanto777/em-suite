@@ -20,7 +20,7 @@ const bar = (html, id) => html.match(new RegExp(`<button class="item[^>]*data-v=
 test('detail menampilkan status, alasan, dan tombolnya', () => {
   const { state, item } = held(1, 'blocked', 'Tunggu <vendor>');
   const html = itemDetail(state, item, TODAY);
-  assert.match(html, /Blocked sejak 9 Des: Tunggu &lt;vendor&gt;/);
+  assert.match(html, /Blocked<\/span> sejak 9 Des: Tunggu &lt;vendor&gt;/);
   assert.match(html, /data-act="status" data-v="1"/);
   assert.match(html, /data-act="target"/);
   assert.doesNotMatch(itemDetail(state, state.items.find((i) => i.id === 2), TODAY), /data-act="status"/);
@@ -92,7 +92,7 @@ test('1 on 1 menampilkan status dan mematikan Meleset selama deprio', () => {
   const { state } = held(1, 'deprio', 'Fokus lain');
   const view = { engineerId: 1, drafts: {}, newAction: '' };
   const html = renderMeet(state, view, TODAY);
-  assert.match(html, /Deprio sejak 9 Des: Fokus lain/);
+  assert.match(html, /Deprio<\/span> sejak 9 Des: Fokus lain/);
   assert.match(html, /data-act="status" data-v="1"/);
   assert.match(html, /data-act="target" data-v="1"[^>]*disabled/);
   state.meetings[1].topics[0].status = 'Blocked';

@@ -1,5 +1,5 @@
 import {
-  awayRanges, condition, exceedsSemester, isAway, itemLabel, progress, shift, usedPercent, workdays,
+  awayRanges, condition, exceedsSemester, isAway, isDeprio, itemLabel, openHold, progress, shift, statusOf, usedPercent, workdays,
 } from '../../shared/calc.js';
 import { weekdaysAfter } from '../../shared/dates.js';
 
@@ -22,21 +22,36 @@ export const projectsOf = (state, okr) => state.items.filter((i) => i.okrId === 
 export const semesterOf = (state, item) => byId(state.semesters, byId(state.okrs, item.okrId)?.semesterId) ?? null;
 export const openMeeting = (state, engineerId) => state.meetings.find((m) => m.engineerId === engineerId && !m.closed);
 
+const STATUS_CLASS = { Selesai: 'st-done', Ongoing: 'st-going', Blocked: 'st-blocked', 'Belum mulai': 'st-wait', Deprio: 'st-deprio' };
+export const statusClass = (status) => STATUS_CLASS[status];
+
+/** A colour mark with the status name next to it. */
+export const statusMark = (status) => `<span class="st"><i class="${statusClass(status)}"></i>${status}</span>`;
+
+/** Status with its reason, and a button to change it while the work is open. */
+export function statusLine(item, today) {
+  const hold = openHold(item);
+  return `<p>${statusMark(statusOf(item, today))}${hold ? ` sejak ${fmt(hold.from)}: ${esc(hold.reason)}` : ''}${
+    item.doneOn ? '' : ` <button class="link" data-act="status" data-v="${item.id}">Ubah status</button>`}</p>`;
+}
+
 /** One sentence on what needs attention about a work item. */
 export function statusText(state, item, today) {
-  const { total, leave, late } = shift(item);
+  const { total, leave, held, late } = shift(item);
+  const excused = [leave && `${leave} hari kerja karena cuti`, held && `${held} hari kerja karena deprio`].filter(Boolean).join(', ');
   const out = [];
   if (item.doneOn) {
     out.push(`<span class="muted">Selesai ${fmt(item.doneOn)}</span>`);
     if (late) out.push(`<span class="late">telat ${late} hari kerja</span>`);
-    if (leave) out.push(`<span>mundur ${leave} hari kerja karena cuti</span>`);
+    if (excused) out.push(`<span>mundur ${excused}</span>`);
     return out.join(', ');
   }
+  if (isDeprio(item)) return '<span class="muted">Ditunda, tidak dihitung</span>';
   if (item.currentEnd < today) out.push(`<span class="late">Lewat target ${weekdaysAfter(item.currentEnd, today)} hari kerja</span>`);
   if (late) {
-    const part = leave ? `, ${leave} di antaranya karena cuti` : '';
+    const part = [leave && `${leave} di antaranya karena cuti`, held && `${held} di antaranya karena deprio`].filter(Boolean).map((s) => `, ${s}`).join('');
     out.push(`<span class="late">Mundur ${total} hari kerja dari ${fmt(item.plannedEnd)}${part}</span>`);
-  } else if (leave) out.push(`<span>Mundur ${leave} hari kerja karena cuti</span>`);
+  } else if (excused) out.push(`<span>Mundur ${excused}</span>`);
   const semester = semesterOf(state, item);
   if (exceedsSemester(item, semester)) out.push(`<span class="late">Lewat akhir ${esc(semester.name)}</span>`);
   const away = awayRanges(state, item.engineerId);
