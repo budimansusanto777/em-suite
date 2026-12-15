@@ -1,0 +1,97 @@
+import { InputError, tx } from './db.js';
+import { date, existing, text } from './input.js';
+
+const newId = (result) => Number(result.lastInsertRowid);
+const flag = (value) => (value ? 1 : 0);
+const NAME = 'Nama wajib diisi.';
+
+export function saveEngineers(db, { list }) {
+  tx(db, () => list.forEach((e, row) => {
+    const name = text(e.name, 'name', NAME, row);
+    if (e.id) {
+      existing(db, 'engineers', e.id);
+      db.prepare('UPDATE engineers SET name = ?, active = ? WHERE id = ?').run(name, flag(e.active), e.id);
+      return;
+    }
+    const meetingDate = date(e.meetingDate, 'meetingDate', row);
+    const id = newId(db.prepare('INSERT INTO engineers (name, active) VALUES (?, ?)').run(name, flag(e.active)));
+    db.prepare('INSERT INTO meetings (engineer_id, date) VALUES (?, ?)').run(id, meetingDate);
+  }));
+}
+
+/** Deletes rows of `table` that are missing from `list`, refusing with `message(row)` when one is in use. */
+function removeMissing(db, table, list, inUse, message) {
+  const keep = new Set(list.map((x) => x.id));
+  for (const row of db.prepare(`SELECT * FROM ${table}`).all()) {
+    if (keep.has(row.id)) continue;
+    if (inUse(row)) throw new InputError(message(row));
+    db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(row.id);
+  }
+}
+
+export function saveSemesters(db, { list }) {
+  tx(db, () => {
+    const rows = list.map((s, row) => ({
+      id: s.id, row, name: text(s.name, 'name', NAME, row), start: date(s.start, 'start', row), end: date(s.end, 'end', row),
+    }));
+    for (const s of rows) {
+      if (s.end < s.start) throw new InputError('Tanggal akhir harus setelah tanggal mulai.', 'end', s.row);
+      const clash = rows.find((o) => o !== s && o.start <= s.end && s.start <= o.end);
+      if (clash) throw new InputError(`Tanggalnya menimpa ${clash.name}.`, 'end', s.row);
+    }
+    const used = db.prepare('SELECT 1 FROM okrs WHERE semester_id = ?');
+    removeMissing(db, 'semesters', list, (s) => used.get(s.id), (s) => `${s.name} masih dipakai OKR, jadi tidak bisa dihapus.`);
+    for (const s of rows) {
+      if (s.id) {
+        existing(db, 'semesters', s.id);
+        db.prepare('UPDATE semesters SET name = ?, start = ?, end = ? WHERE id = ?').run(s.name, s.start, s.end, s.id);
+      } else db.prepare('INSERT INTO semesters (name, start, end) VALUES (?, ?, ?)').run(s.name, s.start, s.end);
+    }
+  });
+}
+
+export function saveTypes(db, { list }) {
+  tx(db, () => {
+    const used = db.prepare('SELECT 1 FROM items WHERE type_id = ?');
+    removeMissing(db, 'types', list, (t) => t.builtin || used.get(t.id), (t) => `Jenis ${t.name} tidak bisa dihapus.`);
+    list.forEach((t, row) => {
+      const name = text(t.name, 'name', NAME, row);
+      if (!/^#[0-9a-f]{6}$/i.test(t.color ?? '')) throw new InputError('Pilih warna yang benar.', 'color', row);
+      if (!t.id) {
+        db.prepare('INSERT INTO types (name, color, away) VALUES (?, ?, ?)').run(name, t.color, flag(t.away));
+        return;
+      }
+      const old = existing(db, 'types', t.id);
+      if (old.away !== flag(t.away) && (old.builtin || used.get(t.id))) {
+        throw new InputError(`Sifat jenis ${old.name} tidak bisa diubah karena sudah dipakai.`, 'away', row);
+      }
+      db.prepare('UPDATE types SET name = ?, color = ?, away = ? WHERE id = ?').run(name, t.color, flag(t.away), t.id);
+    });
+  });
+}
+
+export function saveOkr(db, { id, code, name, semesterId }) {
+  return tx(db, () => {
+    const cleanCode = text(code, 'code', 'Kode wajib diisi.');
+    const cleanName = text(name, 'name', NAME);
+    if (id) existing(db, 'okrs', id);
+    if (semesterId) existing(db, 'semesters', semesterId);
+    const same = db.prepare('SELECT id FROM okrs WHERE code = ?').get(cleanCode);
+    if (same && same.id !== id) throw new InputError(`Kode ${cleanCode} sudah dipakai OKR lain.`, 'code');
+    if (id) {
+      db.prepare('UPDATE okrs SET code = ?, name = ?, semester_id = ? WHERE id = ?').run(cleanCode, cleanName, semesterId ?? null, id);
+      return id;
+    }
+    return newId(db.prepare('INSERT INTO okrs (code, name, semester_id) VALUES (?, ?, ?)').run(cleanCode, cleanName, semesterId ?? null));
+  });
+}
+
+export function deleteOkr(db, { id }) {
+  tx(db, () => {
+    const okr = existing(db, 'okrs', id);
+    if (db.prepare('SELECT 1 FROM items WHERE okr_id = ?').get(id)) {
+      throw new InputError(`${okr.code} masih punya project, jadi tidak bisa dihapus.`);
+    }
+    db.prepare('DELETE FROM okrs WHERE id = ?').run(id);
+  });
+}
