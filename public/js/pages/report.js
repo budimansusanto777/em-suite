@@ -2,7 +2,7 @@ import { actualDays, awayRanges, isAway, itemLabel, progress } from '../../../sh
 import { addDays, weekdaysAfter } from '../../../shared/dates.js';
 import { byId, esc, fmt, opts, semesterOf, stepCount } from '../ui.js';
 
-export const defaultRange = (today) => ({ from: addDays(today, -13), to: today, engineerId: null });
+export const defaultRange = (today) => ({ from: addDays(today, -13), to: today });
 
 export const rangeError = ({ from, to }) => (to < from ? 'Tanggal akhir harus setelah tanggal awal.' : null);
 
@@ -17,7 +17,9 @@ export function reportRows(state, { from, to, engineerId }, today) {
 const nameOf = (state, item) => esc(byId(state.engineers, item.engineerId).name);
 const list = (items, line) => (items.length ? `<ul class="list">${items.map(line).join('')}</ul>` : '<p class="muted">Tidak ada.</p>');
 
-export function renderReport(state, view, today) {
+/** Without dates in `view` the report runs to today, also when the page stays open overnight. */
+export function renderReport(state, chosen, today) {
+  const view = { ...defaultRange(today), ...chosen };
   const { work, extra, away } = reportRows(state, view, today);
   const actual = (i) => actualDays(i, today, awayRanges(state, i.engineerId));
 

@@ -46,7 +46,7 @@ export function renderMeet(state, view, today) {
       <section><h2>Action item</h2><ul class="list">${actions.map((a) => action(state, meeting, a)).join('') || '<li class="muted">Belum ada action item.</li>'}</ul>
         <form class="addrow" data-form="action" data-id="${engineer.id}"><label class="f">Action item baru<input name="text" id="newAction" value="${esc(view.newAction)}" required></label><button class="btn">Tambah</button></form></section>
       <section><label class="f">Catatan<textarea id="note" data-v="${meeting.id}" rows="6">
-${esc(draft ?? meeting.note)}</textarea></label><p class="muted" id="noteStatus" role="status">${draft === undefined ? 'Tersimpan otomatis' : 'Belum tersimpan'}</p>
+${esc(draft ?? meeting.note)}</textarea></label><p class="muted" id="noteStatus" data-v="${meeting.id}" role="status">${draft === undefined ? 'Tersimpan otomatis' : 'Belum tersimpan'}</p>
         <div class="finish"><button class="btn main" data-act="closeMeeting" data-v="${meeting.id}">Selesaikan 1 on 1</button>
           <span class="muted">${actions.filter((a) => !a.doneMeetingId).length} action item akan terbawa ke ${fmt(nextMeetingDate(meeting.date, today))}</span></div></section>
       <section><h2>Pertemuan sebelumnya</h2>${closed.map((m) => past(state, m)).join('') || '<p class="muted">Belum ada riwayat.</p>'}</section>

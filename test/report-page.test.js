@@ -56,7 +56,7 @@ test('rentang tanpa hasil, terbalik, dan bawaan', () => {
   assert.equal(heading(renderReport(sampleState(), { from: '2025-01-01', to: '2025-01-31', engineerId: null }, TODAY)), 'Tidak ada pekerjaan di rentang ini.');
   assert.equal(rangeError({ from: '2026-12-02', to: '2026-12-01' }), 'Tanggal akhir harus setelah tanggal awal.');
   assert.equal(rangeError(DEC), null);
-  assert.deepEqual(defaultRange(TODAY), { from: '2026-12-02', to: TODAY, engineerId: null });
+  assert.deepEqual(defaultRange(TODAY), { from: '2026-12-02', to: TODAY });
 });
 
 test('teks pengguna di laporan tidak menjadi HTML', () => {

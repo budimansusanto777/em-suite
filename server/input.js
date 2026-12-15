@@ -9,7 +9,7 @@ export function text(value, field, message, row) {
 }
 
 export function date(value, field, row) {
-  const valid = /^\d{4}-\d{2}-\d{2}$/.test(value ?? '')
+  const valid = /^20\d{2}-\d{2}-\d{2}$/.test(value ?? '')
     && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
     && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
   if (!valid) throw new InputError('Isi tanggal yang benar.', field, row);

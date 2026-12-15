@@ -122,3 +122,25 @@ test('nama kosong ditolak', () => {
   fails(() => saveOkr(db, { code: ' ', name: 'x', semesterId: null }), 'code');
   fails(() => saveTypes(db, { list: [...readState(db).types, { name: ' ', color: '#111111', away: false }] }), 'name');
 });
+
+test('id yang sudah dihapus tidak dipakai lagi', () => {
+  const id = saveOkr(db, { code: 'OKR-1', name: 'Lama', semesterId: null });
+  deleteOkr(db, { id });
+  assert.notEqual(saveOkr(db, { code: 'OKR-2', name: 'Baru', semesterId: null }), id);
+  fails(() => saveOkr(db, { id, code: 'OKR-1', name: 'Lama', semesterId: null }));
+
+  saveSemesters(db, { list: [S1] });
+  const semester = readState(db).semesters[0].id;
+  saveSemesters(db, { list: [S2] });
+  assert.notEqual(readState(db).semesters[0].id, semester);
+
+  const [okr, , cuti] = readState(db).types;
+  saveTypes(db, { list: [okr] });
+  saveTypes(db, { list: [okr, { name: 'Baru', color: '#111111', away: false }] });
+  assert.ok(readState(db).types[1].id > cuti.id);
+});
+
+test('tahun yang jelas salah ketik ditolak', () => {
+  fails(() => saveSemesters(db, { list: [{ ...S1, start: '0026-07-01' }] }), 'start');
+  fails(() => saveSemesters(db, { list: [{ ...S1, end: '2226-12-31' }] }), 'end');
+});

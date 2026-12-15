@@ -66,16 +66,16 @@ Semua data ada di `~/Library/Application Support/EM-Suite/`:
    cd ~/Library/Application\ Support/EM-Suite
    ```
 
-3. Simpan dulu database yang sekarang:
+3. Simpan dulu database yang sekarang ke folder baru bertanggal. Kalau langkah ini gagal, jangan lanjut:
 
    ```bash
-   mkdir sebelum-pulih && mv em-suite.db* sebelum-pulih/
+   d="sebelum-pulih-$(date +%Y%m%d-%H%M%S)" && mkdir "$d" && mv em-suite.db* "$d"/
    ```
 
-4. Salin backup yang dipilih. Ganti tanggalnya:
+4. Salin backup yang dipilih. Ganti tanggalnya. Perintah ini tidak menimpa database yang masih ada:
 
    ```bash
-   cp backups/em-suite-2026-12-15.db em-suite.db
+   cp -n backups/em-suite-2026-12-15.db em-suite.db
    ```
 
 5. Jalankan lagi dengan `npm start` dari folder EM-Suite.

@@ -1,0 +1,113 @@
+/** Runs the real main.js against the real server, with a stand-in for the few DOM features it uses. */
+import test, { after, mock } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApp } from '../server/app.js';
+import { saveEngineers } from '../server/catalog.js';
+import { openDb } from '../server/db.js';
+import { readState } from '../server/state.js';
+
+mock.timers.enable({ apis: ['Date'], now: new Date(2026, 11, 15, 9) });
+
+const db = openDb(':memory:');
+saveEngineers(db, { list: ['A', 'B'].map((name) => ({ name, active: true, meetingDate: '2026-12-15' })) });
+const server = createApp(db);
+await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+after(() => { server.close(); server.closeAllConnections(); });
+
+const base = `http://127.0.0.1:${server.address().port}`, realFetch = fetch;
+globalThis.fetch = (path, options = {}) => realFetch(base + path, { ...options, headers: { ...options.headers, Origin: base } });
+
+const listeners = {};
+const listen = (type, fn) => (listeners[type] ??= []).push(fn);
+function element(props = {}) {
+  return {
+    dataset: {}, style: {}, innerHTML: '', textContent: '', validity: '', found: {}, ancestors: {},
+    querySelector(s) { return this.found[s] ?? null; }, querySelectorAll: () => [], closest(s) { return this.ancestors[s] ?? null; },
+    contains: () => false, matches: () => false, setCustomValidity(text) { this.validity = text; },
+    addEventListener() {}, insertAdjacentHTML() {}, remove() {}, append() {}, focus() {}, reportValidity() {}, scrollIntoView() {}, ...props,
+  };
+}
+const page = { '#app': element(), '#dlg': element(), '#notice': element(), '#nav': element(), '#noteStatus': element() };
+globalThis.document = {
+  body: {}, activeElement: null, visibilityState: 'visible', querySelector: (s) => page[s] ?? null, createElement: () => element(), addEventListener: listen,
+};
+globalThis.addEventListener = (type, fn) => listen(`window ${type}`, fn);
+globalThis.scrollTo = () => {};
+globalThis.FormData = class { constructor(form) { return new Map(Object.entries(form.values)); } };
+
+const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
+async function fire(type, event = {}) {
+  for (const fn of listeners[type] ?? []) fn({ preventDefault() {}, ...event });
+  await settle();
+}
+function click(act, v, detail = 1) {
+  const button = element({ dataset: { act, v } });
+  button.ancestors['[data-act]'] = button;
+  return fire('click', { target: button, detail });
+}
+const typeNote = (id, value) => fire('input', { target: element({ id: 'note', value, dataset: { v: String(id) } }) });
+const html = () => page['#app'].innerHTML;
+const meetings = (engineerId) => readState(db).meetings.filter((m) => m.engineerId === engineerId);
+const otherTab = (name, args) => fetch('/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, args }) });
+
+await import('../public/js/main.js');
+await settle();
+
+test('mengubah satu kolom menghapus galat di kolom lain pada form yang sama', async () => {
+  const reason = element({ name: 'reason' }), cause = element({ name: 'causeItemId' });
+  const form = element({ dataset: { form: 'target', id: '1' }, values: { to: '2026-12-22', reason: '', causeItemId: '' }, elements: [cause, reason] });
+  reason.validity = 'Isi alasan atau pilih jadwal yang menggeser.';
+  cause.form = reason.form = form;
+  await fire('input', { target: cause });
+  assert.equal(reason.validity, '');
+});
+
+test('laporan mengikuti hari ini selama rentangnya belum dipilih', async () => {
+  const range = () => [...html().matchAll(/name="(?:from|to)" value="(.*?)"/g)].map((m) => m[1]);
+  await click('page', 'report');
+  assert.deepEqual(range(), ['2026-12-02', '2026-12-15']);
+  mock.timers.setTime(new Date(2026, 11, 18, 9).getTime());
+  await fire('window focus');
+  assert.deepEqual(range(), ['2026-12-05', '2026-12-18']);
+
+  const form = (values) => element({ dataset: { form: 'range' }, values, found: { 'button:not([type=button])': element() } });
+  await fire('submit', { target: form({ from: '2026-12-05', to: '2026-12-18', engineerId: '1' }) });
+  mock.timers.setTime(new Date(2026, 11, 19, 9).getTime());
+  await fire('visibilitychange');
+  assert.deepEqual(range(), ['2026-12-06', '2026-12-19']);
+
+  await fire('submit', { target: form({ from: '2026-12-01', to: '2026-12-10', engineerId: '' }) });
+  await fire('visibilitychange');
+  assert.deepEqual(range(), ['2026-12-01', '2026-12-10']);
+  mock.timers.setTime(new Date(2026, 11, 15, 9).getTime());
+});
+
+test('halaman 1 on 1 disegarkan walaupun kolom action item sedang dipakai', async () => {
+  await click('meet', '1');
+  document.activeElement = element({ id: 'newAction', matches: () => true });
+  await otherTab('addAction', { engineerId: 1, text: 'Dari tab lain' });
+  await fire('visibilitychange');
+  document.activeElement = null;
+  assert.match(html(), /Dari tab lain/);
+});
+
+test('catatan untuk pertemuan yang ditutup di tab lain pindah ke pertemuan berikutnya', async () => {
+  const [{ id }] = meetings(1);
+  await click('meet', '1');
+  await otherTab('closeMeeting', { id });
+  await typeNote(id, 'penting sekali');
+  await fire('focusout', { target: element({ id: 'note' }) });
+  assert.equal(meetings(1).at(-1).note, 'penting sekali');
+  assert.match(html(), /penting sekali/);
+  assert.match(page['#notice'].textContent, /dipindah/);
+  const other = meetings(2)[0].id;
+  await click('meet', '2');
+  await click('closeMeeting', String(other));
+  assert.equal(meetings(2)[0].closed, true);
+});
+
+test('klik ganda hanya menutup satu pertemuan', async () => {
+  const before = meetings(2).length;
+  await click('closeMeeting', String(meetings(2).at(-1).id), 2);
+  assert.equal(meetings(2).length, before);
+});

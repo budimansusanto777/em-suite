@@ -5,7 +5,7 @@ import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
 import { defaultRange, rangeError, renderReport } from './pages/report.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
-import { byId, fmt } from './ui.js';
+import { byId, fmt, openMeeting } from './ui.js';
 
 const OFFLINE = 'EM-Suite tidak berjalan. Jalankan `npm start` di folder EM-Suite, lalu coba lagi.';
 const $ = (selector) => document.querySelector(selector);
@@ -15,10 +15,10 @@ const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
   okr: { name: 'OKR', render: renderOkr, view: null },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
-  report: { name: 'Laporan', render: renderReport, view: defaultRange(todayLocal()) },
+  report: { name: 'Laporan', render: renderReport, view: { engineerId: null } },
 };
 
-let state = null, page = 'timeline';
+let state = null, page = 'timeline', drawnOn = null;
 /** Item id when the dialog shows its detail, so ticking a step can refresh it. */
 let detailId = null;
 /** Selector of the control that opened the dialog, to give focus back to it. */
@@ -104,6 +104,7 @@ function draw(root, html) {
 
 function render() {
   if (!state) return;
+  drawnOn = todayLocal();
   const scroll = $('.scroll')?.scrollLeft ?? 0;
   draw(app, pages[page].render(state, pages[page].view, todayLocal()));
   if ($('.scroll')) $('.scroll').scrollLeft = scroll;
@@ -130,21 +131,43 @@ function go(to) {
 
 let noteTimer = 0;
 
-/** Saves every typed note that the server does not have yet. Returns false when one could not be saved. */
+/**
+ * Moves a draft whose meeting was closed in another tab to the engineer's open meeting, so the text is not lost.
+ * Returns false when the meeting is still open.
+ */
+async function moveDraft(id) {
+  const latest = await enqueue('/api/state');
+  if (latest.error) return false;
+  state = latest.state;
+  const meeting = byId(state.meetings, Number(id));
+  if (!meeting.closed) return false;
+  const { drafts } = pages.meet.view, next = openMeeting(state, meeting.engineerId);
+  drafts[next.id] = [drafts[next.id] ?? next.note, drafts[id]].filter(Boolean).join('\n\n');
+  delete drafts[id];
+  render();
+  return true;
+}
+
+/** Saves every typed note that the server does not have yet. */
 async function saveNotes() {
   clearTimeout(noteTimer);
   const { drafts } = pages.meet.view;
-  let saved = true;
-  for (const [id, note] of Object.entries(drafts)) {
-    const result = await send('setNote', { id: Number(id), note }, { redraw: false });
-    if (result.error) {
-      saved = false;
-      showNotice(`Catatan belum tersimpan. ${result.error}`);
-    } else if (drafts[id] === note) delete drafts[id];
+  let message = '';
+  const save = async (id) => {
+    const note = drafts[id], { error } = await send('setNote', { id: Number(id), note }, { redraw: false });
+    if (!error && drafts[id] === note) delete drafts[id];
+    return error;
+  };
+  for (const id of Object.keys(drafts)) {
+    const error = await save(id);
+    if (error && await moveDraft(id)) {
+      message = '1 on 1 itu sudah ditutup di tab lain. Catatan yang belum tersimpan dipindah ke 1 on 1 berikutnya.';
+      for (const moved of Object.keys(drafts)) await save(moved);
+    } else if (error) message = `Catatan belum tersimpan. ${error}`;
   }
+  if (message) showNotice(message);
   const status = $('#noteStatus');
-  if (status) status.textContent = Object.keys(drafts).length ? 'Belum tersimpan' : 'Tersimpan';
-  return saved;
+  if (status) status.textContent = drafts[status.dataset.v] === undefined ? 'Tersimpan' : 'Belum tersimpan';
 }
 
 // ---------- Dialog ----------
@@ -244,7 +267,8 @@ const submits = {
 function showReport(form, { from, to, engineerId }) {
   const error = rangeError({ from, to });
   if (error) return showFieldError(form, { error, field: 'to' });
-  pages.report.view = { from, to, engineerId: idOrNull(engineerId) };
+  const usual = defaultRange(todayLocal()), isUsual = from === usual.from && to === usual.to;
+  pages.report.view = { ...(isUsual ? {} : { from, to }), engineerId: idOrNull(engineerId) };
   render();
 }
 
@@ -302,7 +326,9 @@ const actions = {
   discussOk: (v) => act('discuss', { itemId: Number(v), outcome: 'ok' }),
   tickAction: (v, box) => act('toggleAction', { id: Number(v), done: box.checked }),
   closeMeeting: async (v) => {
-    if (await saveNotes() && await act('closeMeeting', { id: Number(v) })) scrollTo(0, 0);
+    await saveNotes();
+    const saved = pages.meet.view.drafts[v] === undefined && !byId(state.meetings, Number(v)).closed;
+    if (saved && await act('closeMeeting', { id: Number(v) })) scrollTo(0, 0);
   },
   cancelTarget: async (v) => { if (await act('cancelTarget', { id: Number(v) })) openDetail(Number(v)); },
   reopen: async (v) => { if (await act('reopenItem', { id: Number(v) })) openDetail(Number(v)); },
@@ -316,6 +342,8 @@ const actions = {
 document.addEventListener('click', async (ev) => {
   const el = ev.target.closest('[data-act]');
   if (!el || el.dataset.busy) return;
+  // The second click of a double click lands on the next meeting's button, and closing cannot be undone.
+  if (el.dataset.act === 'closeMeeting' && ev.detail > 1) return;
   if (!dialog.open) opener = keyOf(el);
   el.dataset.busy = 'true';
   try {
@@ -353,7 +381,8 @@ document.addEventListener('focusout', (ev) => {
 });
 
 document.addEventListener('input', (ev) => {
-  ev.target.setCustomValidity?.('');
+  // An error can depend on several fields, so a change in one clears them all.
+  for (const el of ev.target.form?.elements ?? []) el.setCustomValidity('');
   if (ev.target.id === 'newAction') pages.meet.view.newAction = ev.target.value;
   if (ev.target.id === 'note') {
     pages.meet.view.drafts[ev.target.dataset.v] = ev.target.value;
@@ -416,10 +445,15 @@ document.addEventListener('pointerup', () => {
 
 // ---------- Coming back to an open page ----------
 
-const isTyping = () => document.activeElement?.matches('textarea, input:not([type=checkbox])');
+/** The report filter is the only input on a page whose value a redraw would lose. */
+const canRedraw = () => !dialog.open && !drag && !document.activeElement?.closest?.('[data-form=range]');
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') saveNotes();
-  else if ( !dialog.open && !drag && !isTyping()) load();
+  else if (canRedraw()) load();
+});
+// Only on a new day: a redraw on every focus could swallow the click that gave the window focus.
+addEventListener('focus', () => {
+  if (state && drawnOn !== todayLocal() && canRedraw()) load();
 });
 
 addEventListener('beforeunload', (ev) => {
