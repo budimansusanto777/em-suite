@@ -1,4 +1,4 @@
-import { awayRanges, isAway, itemLabel, meetingItems, progress, usedPercent } from '../shared/calc.js';
+import { awayRanges, isAway, itemLabel, meetingItems, progress, statusOf, usedPercent } from '../shared/calc.js';
 import { nextMeetingDate } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
 import { date, existing, text } from './input.js';
@@ -58,8 +58,8 @@ export function closeMeeting(db, { id }, today) {
       let { outcome } = topic;
       if (item.doneOn && outcome !== 'done_between') outcome = 'done';
       if (!item.doneOn && outcome === 'done') outcome = 'ok';
-      db.prepare('UPDATE topics SET outcome = ?, label = ?, progress = ?, used = ? WHERE meeting_id = ? AND item_id = ?')
-        .run(outcome, itemLabel(state, item), progress(item), usedPercent(item, today, awayRanges(state, item.engineerId)), id, item.id);
+      db.prepare('UPDATE topics SET outcome = ?, label = ?, progress = ?, used = ?, status = ? WHERE meeting_id = ? AND item_id = ?')
+        .run(outcome, itemLabel(state, item), progress(item), usedPercent(item, today, awayRanges(state, item.engineerId)), statusOf(item, today), id, item.id);
       if (item.doneOn) db.prepare('UPDATE items SET done_reported = 1 WHERE id = ?').run(item.id);
     }
 

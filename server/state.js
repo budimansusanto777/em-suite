@@ -13,9 +13,10 @@ export function readState(db) {
 
   const steps = groupBy(bool(all('SELECT item_id, id, text, done FROM steps ORDER BY position, id'), 'done'), 'item_id');
   const history = groupBy(bool(all(`
-    SELECT item_id, id, from_date AS "from", to_date AS "to", reason, cause_item_id AS causeItemId, cause_away AS causeAway,
+    SELECT item_id, id, from_date AS "from", to_date AS "to", reason, cause_item_id AS causeItemId, cause_away AS causeAway, cause_hold AS causeHold,
       created_at AS createdAt, cancelled FROM history ORDER BY id`), 'causeAway', 'cancelled'), 'item_id');
-  const topics = groupBy(all('SELECT meeting_id, item_id AS itemId, label, outcome, progress, used FROM topics ORDER BY id'), 'meeting_id');
+  const holds = groupBy(all('SELECT item_id, id, kind, reason, from_date AS "from", to_date AS "to" FROM holds ORDER BY id'), 'item_id');
+  const topics = groupBy(all('SELECT meeting_id, item_id AS itemId, label, outcome, progress, used, status FROM topics ORDER BY id'), 'meeting_id');
 
   return {
     engineers: bool(all('SELECT id, name, active FROM engineers ORDER BY id'), 'active'),
@@ -25,7 +26,7 @@ export function readState(db) {
     items: bool(all(`
       SELECT id, type_id AS typeId, okr_id AS okrId, title, engineer_id AS engineerId, description, start, planned_end AS plannedEnd,
         current_end AS currentEnd, estimate, done_on AS doneOn, done_reported AS doneReported, phab_task AS phabTask
-      FROM items ORDER BY start, id`), 'doneReported').map((i) => ({ ...i, steps: steps(i.id), history: history(i.id) })),
+      FROM items ORDER BY start, id`), 'doneReported').map((i) => ({ ...i, steps: steps(i.id), history: history(i.id), holds: holds(i.id) })),
     meetings: bool(all('SELECT id, engineer_id AS engineerId, date, note, closed FROM meetings ORDER BY date, id'), 'closed')
       .map((m) => ({ ...m, topics: topics(m.id) })),
     actions: all('SELECT id, engineer_id AS engineerId, text, from_meeting_id AS fromMeetingId, done_meeting_id AS doneMeetingId FROM actions ORDER BY id'),

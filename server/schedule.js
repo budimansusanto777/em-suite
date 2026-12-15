@@ -1,5 +1,5 @@
 import { awayRanges, estimateFor } from '../shared/calc.js';
-import { addWeekdays } from '../shared/dates.js';
+import { addDays, addWeekdays, weekdaysAfter } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
 import { date, existing, text } from './input.js';
 import { readState } from './state.js';
@@ -20,6 +20,15 @@ function work(db, id) {
 function openWork(db, id) {
   const item = work(db, id);
   if (item.done_on) throw new InputError('Pekerjaan ini sudah selesai. Buka lagi dulu.');
+  return item;
+}
+
+const openHold = (db, itemId) => db.prepare('SELECT * FROM holds WHERE item_id = ? AND to_date IS NULL').get(itemId);
+
+/** Open work whose target counts. A deprio item gets its new target when it resumes. */
+function plannedWork(db, id, field) {
+  const item = openWork(db, id);
+  if (openHold(db, id)?.kind === 'deprio') throw new InputError('Pekerjaan ini sedang deprio. Lanjutkan dulu lewat "Ubah status".', field);
   return item;
 }
 
@@ -55,16 +64,17 @@ function replaceSteps(db, itemId, texts) {
 
 const causeText = (db, cause) => `Tergeser ${typeOf(db, cause).name}${cause.title ? `: ${cause.title}` : ''}`;
 
-function moveTarget(db, item, to, reason, cause) {
-  db.prepare(`INSERT INTO history (item_id, from_date, to_date, reason, cause_item_id, cause_away, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)`)
-    .run(item.id, item.current_end, to, reason, cause?.id ?? null, cause ? typeOf(db, cause).away : 0, new Date().toISOString());
+/** `causeHold` is the number of weekdays of this move that a deprio excuses. */
+function moveTarget(db, item, to, reason, cause, causeHold = 0) {
+  db.prepare(`INSERT INTO history (item_id, from_date, to_date, reason, cause_item_id, cause_away, cause_hold, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(item.id, item.current_end, to, reason, cause?.id ?? null, cause ? typeOf(db, cause).away : 0, causeHold, new Date().toISOString());
   db.prepare('UPDATE items SET current_end = ? WHERE id = ?').run(to, item.id);
 }
 
 function push(db, cause, { itemId, days }) {
   if (typeOf(db, cause).builtin) throw new InputError('Project OKR tidak bisa menggeser project lain.');
-  const target = openWork(db, itemId);
+  const target = plannedWork(db, itemId, 'pushItemId');
   if (!typeOf(db, target).builtin) throw new InputError('Yang bisa digeser hanya project OKR.', 'pushItemId');
   if (!Number.isInteger(days) || days < 1 || days > 250) throw new InputError('Isi jumlah hari antara 1 dan 250.', 'pushDays');
   moveTarget(db, target, addWeekdays(target.current_end, days), causeText(db, cause), cause);
@@ -120,7 +130,7 @@ function undoLast(db, itemId) {
 }
 
 export function cancelTarget(db, { id }) {
-  tx(db, () => undoLast(db, openWork(db, id).id));
+  tx(db, () => undoLast(db, plannedWork(db, id).id));
 }
 
 export function deleteItem(db, { id, revertPushes }) {
@@ -136,9 +146,44 @@ export function deleteItem(db, { id, revertPushes }) {
   });
 }
 
+/** Moves the target past a deprio. Days that were already late before it started stay late. */
+function moveForDeprio(db, item, hold, to) {
+  const dayBefore = addDays(hold.from_date, -1);
+  const excused = weekdaysAfter(item.current_end > dayBefore ? item.current_end : dayBefore, to);
+  moveTarget(db, item, to, `Deprio: ${hold.reason}`, null, excused);
+}
+
+/** A hold that started today was a correction, so it leaves no trace. */
+function endHold(db, hold, today) {
+  if (hold.from_date >= today) db.prepare('DELETE FROM holds WHERE id = ?').run(hold.id);
+  else db.prepare('UPDATE holds SET to_date = ? WHERE id = ?').run(today, hold.id);
+}
+
+/** `kind` is 'blocked', 'deprio', or null to let the dates decide again. `to` is the new target when a deprio ends. */
+export function setStatus(db, { id, kind, reason, to }, today) {
+  tx(db, () => {
+    const item = openWork(db, id), hold = openHold(db, id);
+    if (![null, 'blocked', 'deprio'].includes(kind)) throw new InputError('Pilih status.', 'kind');
+    const why = kind && text(reason, 'reason', 'Isi alasannya.');
+    if (hold?.kind === kind) {
+      db.prepare('UPDATE holds SET reason = ? WHERE id = ?').run(why, hold.id);
+      return;
+    }
+    if (hold?.kind === 'deprio') {
+      date(to, 'to');
+      if (to !== item.current_end) {
+        if (to < today || to < item.start) throw new InputError('Target baru tidak boleh sebelum hari ini atau sebelum tanggal mulai.', 'to');
+        moveForDeprio(db, item, hold, to);
+      }
+    }
+    if (hold) endHold(db, hold, today);
+    if (kind) db.prepare('INSERT INTO holds (item_id, kind, reason, from_date) VALUES (?, ?, ?, ?)').run(id, kind, why, today);
+  });
+}
+
 export function setTarget(db, { id, to, reason, causeItemId }) {
   tx(db, () => {
-    const item = openWork(db, id);
+    const item = plannedWork(db, id);
     date(to, 'to');
     if (to < item.start) throw new InputError('Target tidak boleh sebelum tanggal mulai.', 'to');
     if (to === item.current_end) throw new InputError('Target baru sama dengan target sekarang.', 'to');
@@ -156,6 +201,9 @@ export function finishItem(db, { id, doneOn }, today) {
     date(doneOn, 'doneOn');
     if (doneOn > today) throw new InputError('Tanggal selesai tidak boleh setelah hari ini.', 'doneOn');
     if (doneOn < item.start) throw new InputError('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'doneOn');
+    const hold = openHold(db, id);
+    if (hold?.kind === 'deprio' && doneOn > item.current_end && doneOn >= hold.from_date) moveForDeprio(db, item, hold, doneOn);
+    if (hold) endHold(db, hold, today);
     db.prepare('UPDATE items SET done_on = ? WHERE id = ?').run(doneOn, id);
   });
 }

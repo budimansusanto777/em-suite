@@ -3,7 +3,7 @@ export function sampleState() {
   let stepId = 100;
   const steps = (...texts) => texts.map((t) => ({ id: stepId++, text: t.replace('+', ''), done: t.startsWith('+') }));
   const item = (o) => ({
-    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [], ...o,
+    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [], holds: [], ...o,
   });
   return {
     engineers: [1, 2, 3].map((id) => ({ id, name: `Engineer ${'ABC'[id - 1]}`, active: true })),
@@ -23,7 +23,7 @@ export function sampleState() {
       item({
         id: 1, typeId: 1, okrId: 1, title: 'Ubah alur approval', engineerId: 1, start: '2026-12-01', plannedEnd: '2026-12-11', currentEnd: '2026-12-18', estimate: 9, phabTask: 'T1',
         description: 'Kurangi langkah manual.', steps: steps('+Petakan alur sekarang', '+Ubah validasi', 'Uji di staging', 'Rilis'),
-        history: [{ id: 1, from: '2026-12-11', to: '2026-12-18', reason: 'Tergeser Adhoc: Perbaiki laporan harian', causeItemId: 2, causeAway: false, createdAt: '2026-12-08T03:00:00.000Z', cancelled: false }],
+        history: [{ id: 1, from: '2026-12-11', to: '2026-12-18', reason: 'Tergeser Adhoc: Perbaiki laporan harian', causeItemId: 2, causeAway: false, causeHold: 0, createdAt: '2026-12-08T03:00:00.000Z', cancelled: false }],
       }),
       item({ id: 2, typeId: 2, title: 'Perbaiki laporan harian', engineerId: 1, start: '2026-12-07', plannedEnd: '2026-12-11', estimate: 5, doneOn: '2026-12-11', phabTask: 'T2', steps: steps('+Cari penyebab', '+Perbaiki query') }),
       item({ id: 4, typeId: 1, okrId: 2, title: 'Jadwal pengiriman', engineerId: 2, start: '2026-12-07', plannedEnd: '2026-12-23', estimate: 11, steps: steps('+Tentukan jadwal kirim', 'Buat template pesan', 'Uji pengiriman') }),
@@ -49,6 +49,9 @@ export function sampleState() {
   };
 }
 
+/** The item, put on hold by hand since 9 December. */
+export const hold = (item, kind, reason = 'Tunggu vendor') => Object.assign(item, { holds: [{ id: 1, kind, reason, from: '2026-12-09', to: null }] });
+
 export const TODAY = '2026-12-15';
 
 export const emptyState = () => ({ ...sampleState(), engineers: [], semesters: [], okrs: [], items: [], meetings: [], actions: [] });
@@ -58,11 +61,11 @@ export function leaveShifted() {
   const state = sampleState();
   Object.assign(state.items.find((i) => i.id === 1), {
     start: '2026-12-07', plannedEnd: '2026-12-18', currentEnd: '2026-12-22', estimate: 10,
-    history: [{ id: 1, from: '2026-12-18', to: '2026-12-22', reason: 'Tergeser Cuti', causeItemId: 20, causeAway: true, createdAt: '2026-12-10T03:00:00.000Z', cancelled: false }],
+    history: [{ id: 1, from: '2026-12-18', to: '2026-12-22', reason: 'Tergeser Cuti', causeItemId: 20, causeAway: true, causeHold: 0, createdAt: '2026-12-10T03:00:00.000Z', cancelled: false }],
   });
   state.items.push({
     id: 20, typeId: 3, okrId: null, title: '', description: '', engineerId: 1, start: '2026-12-14', plannedEnd: '2026-12-15', currentEnd: '2026-12-15',
-    estimate: 2, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [],
+    estimate: 2, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [], holds: [],
   });
   return state;
 }

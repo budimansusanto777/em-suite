@@ -6,6 +6,9 @@ export const LAG_POINTS = 20;
 /** Worst first. */
 export const CONDITIONS = ['Meleset', 'Tertinggal', 'Belum ada checklist', 'Sesuai', 'Belum mulai', 'Selesai'];
 
+/** In the order the Dashboard shows them. */
+export const STATUSES = ['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio'];
+
 const typeOf = (state, item) => state.types.find((t) => t.id === item.typeId);
 
 export const isAway = (state, item) => Boolean(typeOf(state, item)?.away);
@@ -31,7 +34,22 @@ export function workdays(start, end, away) {
 
 export const estimateFor = (start, plannedEnd, away) => Math.max(1, workdays(start, plannedEnd, away));
 
-export const actualDays = (item, today, away) => workdays(item.start, item.doneOn ?? today, away);
+export const openHold = (item) => (item.doneOn ? undefined : item.holds.find((h) => !h.to));
+
+export const isDeprio = (item) => openHold(item)?.kind === 'deprio';
+
+export function statusOf(item, today) {
+  if (item.doneOn) return 'Selesai';
+  const hold = openHold(item);
+  if (hold) return hold.kind === 'deprio' ? 'Deprio' : 'Blocked';
+  return item.start > today ? 'Belum mulai' : 'Ongoing';
+}
+
+/** Days under deprio. Work resumes on `to`, so that day counts again. */
+const pauses = (item) => item.holds.filter((h) => h.kind === 'deprio')
+  .map((h) => ({ start: h.from, end: h.to ? addDays(h.to, -1) : '9999-12-31' }));
+
+export const actualDays = (item, today, away) => workdays(item.start, item.doneOn ?? today, [...away, ...pauses(item)]);
 
 export const usedPercent = (item, today, away) => Math.round(actualDays(item, today, away) / item.estimate * 100);
 
@@ -42,18 +60,19 @@ export function progress(item) {
   return item.steps.length ? Math.round(doneSteps(item) / item.steps.length * 100) : null;
 }
 
-/** Weekdays an item moved past its original target, split into leave and everything else. */
+/** Weekdays an item moved past its original target, split into leave, deprio and everything else. */
 export function shift(item) {
   const total = weekdaysAfter(item.plannedEnd, item.doneOn ?? item.currentEnd);
-  const byLeave = item.history
-    .filter((h) => h.causeAway && !h.cancelled)
-    .reduce((n, h) => n + weekdaysAfter(h.from, h.to), 0);
-  const leave = Math.min(total, byLeave);
-  return { total, leave, late: total - leave };
+  const active = item.history.filter((h) => !h.cancelled);
+  const byLeave = active.filter((h) => h.causeAway).reduce((n, h) => n + weekdaysAfter(h.from, h.to), 0);
+  const byHold = active.reduce((n, h) => n + (h.causeHold ?? 0), 0);
+  const leave = Math.min(total, byLeave), held = Math.min(total - leave, byHold);
+  return { total, leave, held, late: total - leave - held };
 }
 
 export function condition(item, today, away) {
   if (item.doneOn) return 'Selesai';
+  if (isDeprio(item)) return 'Deprio';
   if (item.currentEnd < today || shift(item).late > 0) return 'Meleset';
   if (item.start > today) return 'Belum mulai';
   const done = progress(item);
@@ -61,19 +80,24 @@ export function condition(item, today, away) {
   return usedPercent(item, today, away) - done >= LAG_POINTS ? 'Tertinggal' : 'Sesuai';
 }
 
+/** Deprio items are left out, as if they were not planned. */
 export function okrProgress(items) {
-  const counted = items.filter((i) => i.steps.length);
+  const planned = items.filter((i) => !isDeprio(i)), counted = planned.filter((i) => i.steps.length);
   const total = counted.reduce((n, i) => n + i.steps.length, 0);
   const done = counted.reduce((n, i) => n + doneSteps(i), 0);
   return {
+    done,
+    total,
     percent: total ? Math.round(done / total * 100) : null,
-    uncounted: items.filter((i) => !i.steps.length && !i.doneOn).length,
+    uncounted: planned.filter((i) => !i.steps.length && !i.doneOn).length,
   };
 }
 
 export function okrCondition(conditions) {
   if (!conditions.length) return 'Belum dijadwalkan';
-  const worst = CONDITIONS.find((c) => conditions.includes(c));
+  const rest = conditions.filter((c) => c !== 'Deprio');
+  if (rest.length < conditions.length && rest.every((c) => c === 'Selesai')) return 'Deprio';
+  const worst = CONDITIONS.find((c) => rest.includes(c));
   return worst === 'Belum mulai' && conditions.includes('Selesai') ? 'Sesuai' : worst;
 }
 

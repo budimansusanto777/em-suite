@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 /** A problem the user can fix. `field` names the form field, `row` the line in a list form. */
@@ -9,7 +11,8 @@ export class InputError extends Error {
   }
 }
 
-const SCHEMA = `
+/** Version 1. Never edit: existing databases were made with it. */
+export const SCHEMA = `
 CREATE TABLE engineers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE semesters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL);
 CREATE TABLE types (
@@ -54,11 +57,44 @@ INSERT INTO types (name, color, away, builtin) VALUES ('OKR', '#0f5c4d', 0, 1), 
 PRAGMA user_version = 1;
 `;
 
+/** Blocked and Deprio periods. One runs from `from_date` up to the day before `to_date`. */
+const HOLDS = `
+CREATE TABLE holds (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, reason TEXT NOT NULL, from_date TEXT NOT NULL, to_date TEXT
+);
+CREATE UNIQUE INDEX one_open_hold ON holds(item_id) WHERE to_date IS NULL;
+ALTER TABLE history ADD COLUMN cause_hold INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE topics ADD COLUMN status TEXT;
+PRAGMA user_version = 2;
+`;
+
+const UPGRADES = [SCHEMA, HOLDS];
+
+/** Keeps a copy from before an upgrade. A copy from an earlier attempt is at least as old, so it stays. */
+function copyBefore(db, path, version) {
+  const dir = join(dirname(path), 'backups'), copy = join(dir, `sebelum-versi-${version}.db`);
+  if (existsSync(copy)) return;
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  rmSync(`${copy}.partial`, { force: true });
+  db.prepare('VACUUM INTO ?').run(`${copy}.partial`);
+  renameSync(`${copy}.partial`, copy);
+}
+
 export function openDb(path) {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
-  if (db.prepare('PRAGMA user_version').get().user_version === 0) tx(db, () => db.exec(SCHEMA));
-  return db;
+  const version = db.prepare('PRAGMA user_version').get().user_version, latest = UPGRADES.length;
+  try {
+    if (version > latest) throw new Error('Database ini dibuat oleh versi EM-Suite yang lebih baru. Perbarui EM-Suite dulu.');
+    if (version === latest) return db;
+    if (version) copyBefore(db, path, latest);
+    tx(db, () => UPGRADES.slice(version).forEach((sql) => db.exec(sql)));
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 /** Runs `fn` so that all its writes land or none do. Nested calls join the outer transaction. */

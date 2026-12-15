@@ -5,7 +5,7 @@ import {
   progress, shift, usedPercent, workdays,
 } from '../shared/calc.js';
 
-const item = (o) => ({ currentEnd: o.plannedEnd, doneOn: null, history: [], steps: [], ...o });
+const item = (o) => ({ currentEnd: o.plannedEnd, doneOn: null, history: [], holds: [], steps: [], ...o });
 const steps = (done, total) => Array.from({ length: total }, (_, i) => ({ id: i, text: 's' + i, done: i < done }));
 const T = '2026-12-15';
 const LEAVE = [{ start: '2026-12-21', end: '2026-12-22' }];
@@ -27,7 +27,7 @@ test('angka di spesifikasi', () => {
 });
 
 test('OKR menggabungkan langkah dan mengambil kondisi terburuk', () => {
-  assert.deepEqual(okrProgress([rows[0][0], rows[1][0]]), { percent: 43, uncounted: 0 });
+  assert.deepEqual(okrProgress([rows[0][0], rows[1][0]]), { done: 3, total: 7, percent: 43, uncounted: 0 });
   assert.equal(okrCondition(['Meleset', 'Sesuai']), 'Meleset');
   assert.equal(okrCondition(['Selesai', 'Belum mulai']), 'Sesuai');
   assert.equal(okrCondition(['Selesai', 'Selesai']), 'Selesai');
@@ -37,12 +37,12 @@ test('OKR menggabungkan langkah dan mengambil kondisi terburuk', () => {
 
 test('project tanpa checklist disebut, kecuali sudah selesai', () => {
   const none = item({ start: '2026-12-07', plannedEnd: '2026-12-11' });
-  assert.deepEqual(okrProgress([none]), { percent: null, uncounted: 1 });
-  assert.deepEqual(okrProgress([{ ...none, doneOn: '2026-12-11' }, rows[1][0]]), { percent: 33, uncounted: 0 });
+  assert.deepEqual(okrProgress([none]), { done: 0, total: 0, percent: null, uncounted: 1 });
+  assert.deepEqual(okrProgress([{ ...none, doneOn: '2026-12-11' }, rows[1][0]]), { done: 1, total: 3, percent: 33, uncounted: 0 });
 });
 
 test('project selesai dihitung semua langkahnya selesai di OKR', () => {
-  assert.deepEqual(okrProgress([{ ...rows[0][0], doneOn: T }, rows[1][0]]), { percent: 71, uncounted: 0 });
+  assert.deepEqual(okrProgress([{ ...rows[0][0], doneOn: T }, rows[1][0]]), { done: 5, total: 7, percent: 71, uncounted: 0 });
 });
 
 test('mundur karena cuti bukan Meleset', () => {
@@ -51,7 +51,7 @@ test('mundur karena cuti bukan Meleset', () => {
     start: '2026-12-07', plannedEnd: '2026-12-18', currentEnd: '2026-12-22', estimate: 10,
     history: [{ from: '2026-12-18', to: '2026-12-22', causeAway: true, cancelled: false }],
   });
-  assert.deepEqual(shift(i), { total: 2, leave: 2, late: 0 });
+  assert.deepEqual(shift(i), { total: 2, leave: 2, held: 0, late: 0 });
   assert.notEqual(condition(i, '2026-12-22', away), 'Meleset');
   assert.equal(condition(i, '2026-12-23', away), 'Meleset');
   assert.equal(actualDays({ ...i, doneOn: '2026-12-22' }, '2026-12-22', away), 10);
@@ -63,7 +63,7 @@ test('riwayat yang dibatalkan tidak dihitung', () => {
     start: '2026-12-07', plannedEnd: '2026-12-18', currentEnd: '2026-12-21',
     history: [{ from: '2026-12-18', to: '2026-12-22', causeAway: true, cancelled: true }],
   });
-  assert.deepEqual(shift(i), { total: 1, leave: 0, late: 1 });
+  assert.deepEqual(shift(i), { total: 1, leave: 0, held: 0, late: 1 });
 });
 
 test('cuti menutupi seluruh project', () => {
