@@ -3,6 +3,7 @@ import { addDays, todayLocal } from '../../shared/dates.js';
 import * as forms from './forms.js';
 import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
+import { defaultRange, rangeError, renderReport } from './pages/report.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
 import { byId, fmt } from './ui.js';
 
@@ -14,6 +15,7 @@ const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
   okr: { name: 'OKR', render: renderOkr, view: null },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
+  report: { name: 'Laporan', render: renderReport, view: defaultRange(todayLocal()) },
 };
 
 let state = null, page = 'timeline';
@@ -239,11 +241,20 @@ const submits = {
   types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
 };
 
+function showReport(form, { from, to, engineerId }) {
+  const error = rangeError({ from, to });
+  if (error) return showFieldError(form, { error, field: 'to' });
+  pages.report.view = { from, to, engineerId: idOrNull(engineerId) };
+  render();
+}
+
 document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const form = ev.target, button = form.querySelector('button:not([type=button])');
   if (button.disabled) return;
-  const [name, args] = submits[form.dataset.form](Object.fromEntries(new FormData(form)), idOrNull(form.dataset.id), form);
+  const values = Object.fromEntries(new FormData(form));
+  if (form.dataset.form === 'range') return showReport(form, values);
+  const [name, args] = submits[form.dataset.form](values, idOrNull(form.dataset.id), form);
   button.disabled = true;
   const result = await send(name, args, { inMeeting: page === 'meet', redraw: false });
   button.disabled = false;
@@ -323,6 +334,11 @@ document.addEventListener('change', (ev) => {
   }
   if (ev.target.id === 'okrSemester') {
     pages.okr.view.semesterId = idOrNull(ev.target.value);
+    render();
+  }
+  const semester = ev.target.id === 'reportSemester' && byId(state.semesters, Number(ev.target.value));
+  if (semester) {
+    Object.assign(pages.report.view, { from: semester.start, to: semester.end });
     render();
   }
   // Typing a date fires this for every digit, so the field itself is never redrawn.
