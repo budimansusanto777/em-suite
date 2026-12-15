@@ -1,5 +1,5 @@
 import { awayRanges, isAway, itemLabel, meetingItems, progress, usedPercent } from '../shared/calc.js';
-import { addDays } from '../shared/dates.js';
+import { nextMeetingDate } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
 import { date, existing, text } from './input.js';
 import { reopenItem } from './schedule.js';
@@ -63,10 +63,8 @@ export function closeMeeting(db, { id }, today) {
       if (item.doneOn) db.prepare('UPDATE items SET done_reported = 1 WHERE id = ?').run(item.id);
     }
 
-    let next = addDays(held, 7);
-    while (next <= today) next = addDays(next, 7);
     db.prepare('UPDATE meetings SET closed = 1 WHERE id = ?').run(id);
-    db.prepare('INSERT INTO meetings (engineer_id, date) VALUES (?, ?)').run(engineerId, next);
+    db.prepare('INSERT INTO meetings (engineer_id, date) VALUES (?, ?)').run(engineerId, nextMeetingDate(held, today));
   });
 }
 

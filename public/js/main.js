@@ -1,6 +1,7 @@
 import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import * as forms from './forms.js';
+import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
 import { byId, fmt } from './ui.js';
@@ -12,6 +13,7 @@ const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
   okr: { name: 'OKR', render: renderOkr, view: null },
+  meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
 };
 
 let state = null, page = 'timeline';
@@ -89,9 +91,13 @@ function keyOf(el) {
 
 /** Replaces the content of `root` without losing focus. */
 function draw(root, html) {
-  const key = root.contains(document.activeElement) ? keyOf(document.activeElement) : null;
+  const old = root.contains(document.activeElement) ? document.activeElement : null;
+  const key = keyOf(old), caret = old?.matches('textarea, input[name=text]') ? [old.selectionStart, old.selectionEnd] : null;
   root.innerHTML = html;
-  if (key) root.querySelector(key)?.focus({ preventScroll: true });
+  const el = key && root.querySelector(key);
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (caret) el.setSelectionRange(...caret);
 }
 
 function render() {
@@ -102,11 +108,41 @@ function render() {
   draw($('#nav'), Object.entries(pages).map(([id, p]) => `<button data-act="page" data-v="${id}"${id === page ? ' aria-current="page"' : ''}>${p.name}</button>`).join(''));
 }
 
+/** Redraws the parts of the 1 on 1 page that depend on its date. */
+function redrawMeetingDate() {
+  if (page !== 'meet') return;
+  const fresh = document.createElement('div');
+  fresh.innerHTML = renderMeet(state, pages.meet.view, todayLocal());
+  for (const part of ['.sheet h1', '.people', '.sheet section', '.finish span']) $(part).innerHTML = fresh.querySelector(part).innerHTML;
+}
+
 function go(to) {
+  saveNotes();
   page = to;
   app.innerHTML = '';
   render();
   scrollTo(0, 0);
+}
+
+// ---------- Meeting notes ----------
+
+let noteTimer = 0;
+
+/** Saves every typed note that the server does not have yet. Returns false when one could not be saved. */
+async function saveNotes() {
+  clearTimeout(noteTimer);
+  const { drafts } = pages.meet.view;
+  let saved = true;
+  for (const [id, note] of Object.entries(drafts)) {
+    const result = await send('setNote', { id: Number(id), note }, { redraw: false });
+    if (result.error) {
+      saved = false;
+      showNotice(`Catatan belum tersimpan. ${result.error}`);
+    } else if (drafts[id] === note) delete drafts[id];
+  }
+  const status = $('#noteStatus');
+  if (status) status.textContent = Object.keys(drafts).length ? 'Belum tersimpan' : 'Tersimpan';
+  return saved;
 }
 
 // ---------- Dialog ----------
@@ -196,6 +232,7 @@ const submits = {
   finish: (v, id) => ['finishItem', { id, doneOn: v.doneOn }],
   delete: (v, id) => ['deleteItem', { id, revertPushes: Boolean(v.revertPushes) }],
   phab: (v, id) => ['setPhabTask', { id, task: v.task }],
+  action: (v, id) => ['addAction', { engineerId: id, text: v.text }],
   okr: (v, id) => ['saveOkr', { id: id ?? undefined, code: v.code, name: v.name, semesterId: idOrNull(v.semesterId) }],
   engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active }) => ({ active: active !== '0' })) }],
   semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
@@ -212,8 +249,10 @@ document.addEventListener('submit', async (ev) => {
   button.disabled = false;
   if (result.error) return showFieldError(form, result);
   if (name === 'saveOkr' && pages.okr.view.semesterId) pages.okr.view.semesterId = args.semesterId; // Keep it in sight.
-  if (dialog.contains(form)) closeDialog();
-  else render();
+  if (dialog.contains(form)) return closeDialog();
+  if (name === 'addAction') pages.meet.view.newAction = '';
+  render();
+  $('#newAction')?.focus();
 });
 
 // ---------- Clicks ----------
@@ -245,6 +284,15 @@ const actions = {
   finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
   deleteItem: (v) => open(forms.deleteItemForm(state, byId(state.items, Number(v)))),
   phab: (v) => open(forms.phabForm(byId(state.items, Number(v)))),
+  meet: (v) => {
+    Object.assign(pages.meet.view, { engineerId: Number(v), newAction: '' });
+    go('meet');
+  },
+  discussOk: (v) => act('discuss', { itemId: Number(v), outcome: 'ok' }),
+  tickAction: (v, box) => act('toggleAction', { id: Number(v), done: box.checked }),
+  closeMeeting: async (v) => {
+    if (await saveNotes() && await act('closeMeeting', { id: Number(v) })) scrollTo(0, 0);
+  },
   cancelTarget: async (v) => { if (await act('cancelTarget', { id: Number(v) })) openDetail(Number(v)); },
   reopen: async (v) => { if (await act('reopenItem', { id: Number(v) })) openDetail(Number(v)); },
   check: async (v, box) => {
@@ -277,10 +325,26 @@ document.addEventListener('change', (ev) => {
     pages.okr.view.semesterId = idOrNull(ev.target.value);
     render();
   }
+  // Typing a date fires this for every digit, so the field itself is never redrawn.
+  if (ev.target.id === 'meetingDate' && ev.target.value >= '2000') {
+    send('setMeetingDate', { id: Number(ev.target.dataset.v), date: ev.target.value }, { redraw: false })
+      .then((result) => (result.error ? showNotice(result.error) : redrawMeetingDate()));
+  }
+});
+
+document.addEventListener('focusout', (ev) => {
+  if (ev.target.id === 'note') saveNotes();
 });
 
 document.addEventListener('input', (ev) => {
   ev.target.setCustomValidity?.('');
+  if (ev.target.id === 'newAction') pages.meet.view.newAction = ev.target.value;
+  if (ev.target.id === 'note') {
+    pages.meet.view.drafts[ev.target.dataset.v] = ev.target.value;
+    $('#noteStatus').textContent = 'Belum tersimpan';
+    clearTimeout(noteTimer);
+    noteTimer = setTimeout(saveNotes, 600);
+  }
   if (ev.target.closest('[data-form=item]') && ['typeId', 'start', 'end'].includes(ev.target.name)) syncType();
 });
 
@@ -338,7 +402,14 @@ document.addEventListener('pointerup', () => {
 
 const isTyping = () => document.activeElement?.matches('textarea, input:not([type=checkbox])');
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !dialog.open && !drag && !isTyping()) load();
+  if (document.visibilityState === 'hidden') saveNotes();
+  else if ( !dialog.open && !drag && !isTyping()) load();
+});
+
+addEventListener('beforeunload', (ev) => {
+  if (!Object.keys(pages.meet.view.drafts).length) return;
+  saveNotes();
+  ev.preventDefault();
 });
 
 load();

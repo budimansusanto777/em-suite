@@ -24,6 +24,13 @@ export function addWeekdays(date, n) {
 
 export const mondayOf = (date) => addDays(date, -((parse(date).getUTCDay() + 6) % 7));
 
+/** A week later, or the first such weekday after today when the meeting was closed late. */
+export function nextMeetingDate(held, today) {
+  let next = addDays(held, 7);
+  while (next <= today) next = addDays(next, 7);
+  return next;
+}
+
 export function todayLocal(now = new Date()) {
   const pad = (n) => String(n).padStart(2, '0');
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
