@@ -1,0 +1,329 @@
+import { workdays } from '../../shared/calc.js';
+import { addDays, todayLocal } from '../../shared/dates.js';
+import * as forms from './forms.js';
+import { renderTimeline, timelineRange } from './pages/timeline.js';
+import { byId, fmt } from './ui.js';
+
+const OFFLINE = 'EM-Suite tidak berjalan. Jalankan `npm start` di folder EM-Suite, lalu coba lagi.';
+const $ = (selector) => document.querySelector(selector);
+const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
+
+const pages = {
+  timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
+};
+
+let state = null, page = 'timeline';
+/** Item id when the dialog shows its detail, so ticking a step can refresh it. */
+let detailId = null;
+/** Selector of the control that opened the dialog, to give focus back to it. */
+let opener = null;
+
+// ---------- Talking to the server ----------
+
+async function request(path, options) {
+  let res;
+  try {
+    res = await fetch(path, options);
+  } catch {
+    return { error: OFFLINE };
+  }
+  const body = await res.json().catch(() => ({ error: 'Jawaban server tidak bisa dibaca. Coba lagi.' }));
+  return res.ok ? { state: body } : body;
+}
+
+let queue = Promise.resolve();
+/** Requests run one at a time, so an older answer never replaces a newer one. */
+function enqueue(path, options) {
+  queue = queue.then(() => request(path, options));
+  return queue;
+}
+
+/** Sends one change. Returns `{}` on success or `{ error, field, row }`. */
+export async function send(name, args, { inMeeting = false, redraw = true } = {}) {
+  const result = await enqueue('/api/command', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, args, inMeeting }),
+  });
+  if (result.error) return result;
+  state = result.state;
+  showNotice('');
+  if (redraw) render();
+  return {};
+}
+
+async function load() {
+  const result = await enqueue('/api/state');
+  if (result.error) return showNotice(result.error, true);
+  state = result.state;
+  showNotice('');
+  render();
+}
+
+function showNotice(text, retry = false) {
+  notice.hidden = !text;
+  notice.textContent = text;
+  if (retry) notice.insertAdjacentHTML('beforeend', ' <button class="btn" data-act="reload">Coba lagi</button>');
+}
+
+/** Sends a change that has no form. Errors go to the open dialog, or to the top of the page. */
+async function act(name, args, options) {
+  const result = await send(name, args, options);
+  if (!result.error) return true;
+  if (!showDialogError(result.error)) showNotice(result.error);
+  render();
+  return false;
+}
+
+// ---------- Drawing ----------
+
+/** A selector that finds the same control again after a redraw. */
+function keyOf(el) {
+  if (!el || el === document.body) return null;
+  if (el.id) return `#${el.id}`;
+  if (el.dataset.act) return `[data-act="${el.dataset.act}"]${el.dataset.v ? `[data-v="${el.dataset.v}"]` : ''}`;
+  if (el.name && el.form?.dataset.form) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
+  return null;
+}
+
+/** Replaces the content of `root` without losing focus. */
+function draw(root, html) {
+  const key = root.contains(document.activeElement) ? keyOf(document.activeElement) : null;
+  root.innerHTML = html;
+  if (key) root.querySelector(key)?.focus({ preventScroll: true });
+}
+
+function render() {
+  if (!state) return;
+  const scroll = $('.scroll')?.scrollLeft ?? 0;
+  draw(app, pages[page].render(state, pages[page].view, todayLocal()));
+  if ($('.scroll')) $('.scroll').scrollLeft = scroll;
+  draw($('#nav'), Object.entries(pages).map(([id, p]) => `<button data-act="page" data-v="${id}"${id === page ? ' aria-current="page"' : ''}>${p.name}</button>`).join(''));
+}
+
+function go(to) {
+  page = to;
+  app.innerHTML = '';
+  render();
+  scrollTo(0, 0);
+}
+
+// ---------- Dialog ----------
+
+function open(html) {
+  detailId = null;
+  dialog.innerHTML = html;
+  if (!dialog.open) return dialog.showModal();
+  dialog.scrollTop = 0;
+  dialog.querySelector('input:not(:disabled), select, button')?.focus();
+}
+
+function openDetail(id) {
+  open(forms.itemDetail(state, byId(state.items, id), todayLocal()));
+  detailId = id;
+}
+
+function openItemForm(preset) {
+  const today = todayLocal();
+  open(forms.itemForm(state, { start: today, end: addDays(today, 3), ...preset }));
+  syncType();
+}
+
+/** Shows only the fields that the chosen type uses. */
+function syncType() {
+  const form = $('#type').form, type = byId(state.types, Number($('#type').value));
+  $('#okrF').hidden = form.elements.okrId.disabled = !type.builtin;
+  $('#push').hidden = form.elements.pushItemId.disabled = form.elements.pushDays.disabled = type.builtin;
+  $('#body').hidden = type.away;
+  $('#titleL').textContent = type.away ? 'Keterangan (opsional)' : type.builtin ? 'Nama project' : 'Nama pekerjaan';
+  form.elements.title.required = !type.away;
+  const { start, end } = form.elements;
+  if (type.away && start.value && end.value) form.elements.pushDays.value = Math.max(1, workdays(start.value, end.value, []));
+}
+
+function showDialogError(message) {
+  const target = dialog.open && dialog.querySelector('[data-error]');
+  if (!target) return false;
+  target.textContent = message;
+  target.hidden = false;
+  target.scrollIntoView({ block: 'nearest' });
+  return true;
+}
+
+function showFieldError(form, { error, field, row }) {
+  const scope = row === undefined ? form : form.querySelectorAll('.types')[row];
+  const input = field && scope?.querySelector(`[name="${field}"]:enabled, [data-field="${field}"]:enabled`);
+  if (!input) return form.closest('dialog') ? showDialogError(error) || showNotice(error) : showNotice(error);
+  input.setCustomValidity(error);
+  input.reportValidity();
+}
+
+dialog.addEventListener('close', () => {
+  ghost.remove();
+  dialog.innerHTML = '';
+  detailId = null;
+  render();
+  if (opener) $(opener)?.focus({ preventScroll: true });
+  opener = null;
+});
+
+// ---------- Forms ----------
+
+const idOrNull = (value) => (value ? Number(value) : null);
+const lines = (text) => (text ?? '').split('\n');
+const readRows = (form, read) => [...form.querySelectorAll('.types')].map((row) => {
+  const value = Object.fromEntries([...row.querySelectorAll('[data-field]')].map((el) => [el.dataset.field, el.value]));
+  return { id: idOrNull(row.dataset.id) ?? undefined, ...value, ...read?.(value) };
+});
+
+/** Per form: the command to send, as `[name, args]`. */
+const submits = {
+  item: (v) => ['addItem', {
+    typeId: Number(v.typeId), okrId: idOrNull(v.okrId), title: v.title, engineerId: Number(v.engineerId), description: v.description,
+    steps: lines(v.steps), start: v.start, end: v.end, push: v.pushItemId ? { itemId: Number(v.pushItemId), days: Number(v.pushDays) } : null,
+  }],
+  edit: (v, id) => {
+    const { start, plannedEnd } = byId(state.items, id) ?? {};
+    return ['updateItem', { id, start, plannedEnd, ...v, okrId: idOrNull(v.okrId), engineerId: Number(v.engineerId), steps: lines(v.steps) }];
+  },
+  target: (v, id) => ['setTarget', { id, to: v.to, reason: v.reason, causeItemId: idOrNull(v.causeItemId) }],
+  finish: (v, id) => ['finishItem', { id, doneOn: v.doneOn }],
+  delete: (v, id) => ['deleteItem', { id, revertPushes: Boolean(v.revertPushes) }],
+  phab: (v, id) => ['setPhabTask', { id, task: v.task }],
+  okr: (v, id) => ['saveOkr', { id: id ?? undefined, code: v.code, name: v.name, semesterId: idOrNull(v.semesterId) }],
+  engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active }) => ({ active: active !== '0' })) }],
+  semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
+  types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
+};
+
+document.addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const form = ev.target, button = form.querySelector('button:not([type=button])');
+  if (button.disabled) return;
+  const [name, args] = submits[form.dataset.form](Object.fromEntries(new FormData(form)), idOrNull(form.dataset.id), form);
+  button.disabled = true;
+  const result = await send(name, args, { inMeeting: page === 'meet', redraw: false });
+  button.disabled = false;
+  if (result.error) return showFieldError(form, result);
+  if (dialog.contains(form)) dialog.close(); // Redraws the page.
+  else render();
+});
+
+// ---------- Clicks ----------
+
+const actions = {
+  reload: load,
+  page: (v) => go(v),
+  close: () => dialog.close(),
+  types: () => open(forms.typeForm(state)),
+  semesters: () => open(forms.semesterForm(state)),
+  engineers: () => open(forms.engineerForm(state, todayLocal())),
+  addRow: (v, button) => {
+    button.parentNode.insertAdjacentHTML('beforebegin', forms.rows[v](state, null, todayLocal()));
+    button.parentNode.previousElementSibling.querySelector('input').focus();
+  },
+  removeRow: (v, button) => {
+    const add = button.closest('form').querySelector('[data-act=addRow]');
+    button.closest('.types').remove();
+    add.focus();
+  },
+  addItem: () => openItemForm(),
+  addProject: (v) => openItemForm({ okrId: Number(v) }),
+  deleteOkr: async (v) => { if (await act('deleteOkr', { id: Number(v) })) dialog.close(); },
+  detail: (v) => openDetail(Number(v)),
+  edit: (v) => open(forms.editItemForm(state, byId(state.items, Number(v)))),
+  target: (v) => open(forms.targetForm(state, byId(state.items, Number(v)), todayLocal())),
+  finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
+  deleteItem: (v) => open(forms.deleteItemForm(state, byId(state.items, Number(v)))),
+  phab: (v) => open(forms.phabForm(byId(state.items, Number(v)))),
+  cancelTarget: async (v) => { if (await act('cancelTarget', { id: Number(v) })) openDetail(Number(v)); },
+  reopen: async (v) => { if (await act('reopenItem', { id: Number(v) })) openDetail(Number(v)); },
+  check: async (v, box) => {
+    const shown = detailId;
+    if (!await act('toggleStep', { id: Number(v), done: box.checked })) { box.checked = !box.checked; return; }
+    if (dialog.open && shown && shown === detailId) draw(dialog, forms.itemDetail(state, byId(state.items, shown), todayLocal()));
+  },
+};
+
+document.addEventListener('click', async (ev) => {
+  const el = ev.target.closest('[data-act]');
+  if (!el || el.dataset.busy) return;
+  if (!dialog.open) opener = keyOf(el);
+  el.dataset.busy = 'true';
+  try {
+    await actions[el.dataset.act]?.(el.dataset.v, el);
+  } finally {
+    delete el.dataset.busy;
+  }
+});
+
+document.addEventListener('change', (ev) => {
+  if (ev.target.id === 'timelineSemester') {
+    pages.timeline.view.semesterId = idOrNull(ev.target.value);
+    render();
+    const label = $('.todaylab');
+    if (label) $('.scroll').scrollLeft = ev.target.value ? label.offsetLeft - 300 : 0;
+  }
+});
+
+document.addEventListener('input', (ev) => {
+  ev.target.setCustomValidity?.('');
+  if (ev.target.closest('[data-form=item]') && ['typeId', 'start', 'end'].includes(ev.target.name)) syncType();
+});
+
+// ---------- Picking dates on the timeline ----------
+
+const ghost = document.createElement('div');
+ghost.className = 'pick';
+let drag = null;
+
+const range = () => timelineRange(pages.timeline.view, state, todayLocal());
+function dayAt(track, x) {
+  const box = track.getBoundingClientRect(), { days } = range();
+  return Math.max(0, Math.min(days - 1, Math.floor((x - box.left) / box.width * days)));
+}
+function showPick(track, a, b) {
+  const { start, days } = range(), from = Math.min(a, b), n = Math.abs(a - b) + 1;
+  ghost.style.left = `${from / days * 100}%`;
+  ghost.style.width = `${n / days * 100}%`;
+  ghost.innerHTML = `<span>${fmt(addDays(start, from))}${n > 1 ? ` sampai ${fmt(addDays(start, from + n - 1))}` : ''}</span>`;
+  track.append(ghost);
+}
+const trackUnder = (ev) => (ev.target.closest?.('.item') ? null : ev.target.closest?.('.track[data-eng]'));
+
+document.addEventListener('pointerdown', (ev) => {
+  const track = trackUnder(ev);
+  if (!track || ev.button) return;
+  if (ev.pointerType === 'mouse') ev.preventDefault();
+  const day = dayAt(track, ev.clientX);
+  drag = { track, a: day, b: day };
+  showPick(track, day, day);
+});
+document.addEventListener('pointermove', (ev) => {
+  if (drag) {
+    // A redraw during the drag replaces the row.
+    if (!drag.track.isConnected) drag.track = $(`.track[data-eng="${drag.track.dataset.eng}"]`);
+    drag.b = dayAt(drag.track, ev.clientX);
+    showPick(drag.track, drag.a, drag.b);
+    return;
+  }
+  if (ev.pointerType !== 'mouse') return;
+  const track = trackUnder(ev);
+  if (track) showPick(track, dayAt(track, ev.clientX), dayAt(track, ev.clientX));
+  else ghost.remove();
+});
+document.addEventListener('pointercancel', () => { drag = null; ghost.remove(); });
+document.addEventListener('pointerup', () => {
+  if (!drag) return;
+  const { track, a, b } = drag, { start } = range();
+  drag = null;
+  opener = null;
+  openItemForm({ engineerId: Number(track.dataset.eng), start: addDays(start, Math.min(a, b)), end: addDays(start, Math.max(a, b)) });
+});
+
+// ---------- Coming back to an open page ----------
+
+const isTyping = () => document.activeElement?.matches('textarea, input:not([type=checkbox])');
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && !dialog.open && !drag && !isTyping()) load();
+});
+
+load();
