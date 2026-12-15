@@ -1,6 +1,7 @@
 import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import * as forms from './forms.js';
+import { defaultSemester, renderOkr } from './pages/okr.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
 import { byId, fmt } from './ui.js';
 
@@ -10,6 +11,7 @@ const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 
 const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
+  okr: { name: 'OKR', render: renderOkr, view: null },
 };
 
 let state = null, page = 'timeline';
@@ -54,6 +56,7 @@ async function load() {
   const result = await enqueue('/api/state');
   if (result.error) return showNotice(result.error, true);
   state = result.state;
+  pages.okr.view ??= { semesterId: defaultSemester(state, todayLocal()) };
   showNotice('');
   render();
 }
@@ -156,13 +159,18 @@ function showFieldError(form, { error, field, row }) {
   input.reportValidity();
 }
 
-dialog.addEventListener('close', () => {
+function closeDialog() {
+  dialog.close();
   ghost.remove();
   dialog.innerHTML = '';
   detailId = null;
   render();
   if (opener) $(opener)?.focus({ preventScroll: true });
   opener = null;
+}
+dialog.addEventListener('cancel', (ev) => { // Escape
+  ev.preventDefault();
+  closeDialog();
 });
 
 // ---------- Forms ----------
@@ -203,7 +211,8 @@ document.addEventListener('submit', async (ev) => {
   const result = await send(name, args, { inMeeting: page === 'meet', redraw: false });
   button.disabled = false;
   if (result.error) return showFieldError(form, result);
-  if (dialog.contains(form)) dialog.close(); // Redraws the page.
+  if (name === 'saveOkr' && pages.okr.view.semesterId) pages.okr.view.semesterId = args.semesterId; // Keep it in sight.
+  if (dialog.contains(form)) closeDialog();
   else render();
 });
 
@@ -212,7 +221,7 @@ document.addEventListener('submit', async (ev) => {
 const actions = {
   reload: load,
   page: (v) => go(v),
-  close: () => dialog.close(),
+  close: () => closeDialog(),
   types: () => open(forms.typeForm(state)),
   semesters: () => open(forms.semesterForm(state)),
   engineers: () => open(forms.engineerForm(state, todayLocal())),
@@ -227,7 +236,9 @@ const actions = {
   },
   addItem: () => openItemForm(),
   addProject: (v) => openItemForm({ okrId: Number(v) }),
-  deleteOkr: async (v) => { if (await act('deleteOkr', { id: Number(v) })) dialog.close(); },
+  addOkr: () => open(forms.okrForm(state, null, pages.okr.view.semesterId)),
+  editOkr: (v) => open(forms.okrForm(state, byId(state.okrs, Number(v)))),
+  deleteOkr: async (v) => { if (await act('deleteOkr', { id: Number(v) })) closeDialog(); },
   detail: (v) => openDetail(Number(v)),
   edit: (v) => open(forms.editItemForm(state, byId(state.items, Number(v)))),
   target: (v) => open(forms.targetForm(state, byId(state.items, Number(v)), todayLocal())),
@@ -261,6 +272,10 @@ document.addEventListener('change', (ev) => {
     render();
     const label = $('.todaylab');
     if (label) $('.scroll').scrollLeft = ev.target.value ? label.offsetLeft - 300 : 0;
+  }
+  if (ev.target.id === 'okrSemester') {
+    pages.okr.view.semesterId = idOrNull(ev.target.value);
+    render();
   }
 });
 
