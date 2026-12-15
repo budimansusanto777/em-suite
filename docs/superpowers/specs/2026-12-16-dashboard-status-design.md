@@ -28,7 +28,8 @@ Kalau beberapa berlaku, yang paling atas menang. Tertinggal dan Meleset bukan st
 - **Blocked:** target, persentase, Tertinggal, dan Meleset tetap dihitung.
 - **Deprio:** tidak masuk persentase, Tertinggal, atau Meleset. Harinya tidak dihitung sebagai waktu terpakai.
 - **Melanjutkan project deprio:** target baru wajib diisi. Isian awalnya target lama ditambah lama deprio dalam hari kerja. Mundurnya masuk riwayat target dengan alasan deprio dan tidak dihitung meleset.
-- **Menandai selesai** mengakhiri Blocked atau Deprio.
+- **Membatalkan target lanjutan** mengembalikan project ke Deprio.
+- **Menandai selesai** menampilkan project sebagai Selesai. Kalau dibuka lagi, Blocked atau Deprio sebelumnya kembali berlaku.
 - Status bisa diubah dari detail pekerjaan dan dari 1 on 1, juga untuk adhoc. Cuti tidak punya status.
 
 ## Dashboard

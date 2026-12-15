@@ -34,7 +34,7 @@ function summary(state, engineers, today) {
   ].filter(Boolean).map((s) => `${s}.`).join(' ');
 }
 
-const visibleEnd = (item, today) => item.doneOn ?? (isDeprio(item) ? item.currentEnd : max(item.currentEnd, today));
+const visibleEnd = (item, today) => item.doneOn ?? max(item.currentEnd, today);
 const note = (item) => (item.doneOn ? ' (selesai)' : openHold(item) ? ` (${openHold(item).kind})` : '');
 
 export function renderTimeline(state, view, today) {
@@ -55,7 +55,8 @@ export function renderTimeline(state, view, today) {
   function bar(i, lane) {
     const from = max(i.start, start), to = visibleEnd(i, today), total = diffDays(from, to) + 1;
     const upTo = (date) => Math.max(0, Math.min(diffDays(from, date) + 1, total));
-    const planned = upTo(i.plannedEnd), leave = Math.max(planned, upTo(addWeekdays(i.plannedEnd, isDeprio(i) ? total : shift(i).leave + shift(i).held)));
+    const planned = upTo(i.plannedEnd), excused = shift(i).leave + shift(i).held;
+    const leave = isDeprio(i) ? total : Math.max(planned, upTo(addWeekdays(i.plannedEnd, excused)));
     const part = (n, attrs) => (n > 0 ? `<i ${attrs}width:${n / total * 100}%"></i>` : '');
     return `<button class="item${i.doneOn ? ' done' : isDeprio(i) ? ' paused' : ''}" data-act="detail" data-v="${i.id}" ${aria(i, i.doneOn ?? i.currentEnd)}
       style="left:${left(from)}%;width:${total / days * 100}%;top:${10 + lane * 50}px">

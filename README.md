@@ -40,7 +40,7 @@ Status mengikuti tanggal: **Belum mulai**, **Ongoing**, lalu **Selesai**. Dua st
 - **Blocked**: tertahan pihak lain. Target tetap berlaku, jadi project masih bisa tertinggal atau meleset.
 - **Deprio**: sengaja ditunda. Project keluar dari persentase, tertinggal, dan meleset. Targetnya tidak bisa diubah sampai dilanjutkan.
 
-Saat project deprio dilanjutkan, isi target barunya. Mundurnya tercatat karena deprio, bukan meleset. Keterlambatan dari sebelum deprio tetap dihitung.
+Saat project deprio dilanjutkan, isi target barunya. Mundurnya tercatat karena deprio, bukan meleset. Keterlambatan dari sebelum deprio tetap dihitung. Kalau target barunya salah, pilih **Batalkan perubahan terakhir** di detail pekerjaan: project kembali deprio dan bisa dilanjutkan lagi dengan target yang benar.
 
 ## Dashboard
 
@@ -70,7 +70,7 @@ Semua data ada di `~/Library/Application Support/EM-Suite/`:
 
 - `em-suite.db` adalah database-nya.
 - `backups/` berisi salinan harian. Backup dibuat saat aplikasi dijalankan, dan 14 terakhir disimpan. Aplikasi yang dibiarkan menyala berhari-hari tidak membuat backup baru.
-- `backups/sebelum-versi-2.db` dibuat sekali, tepat sebelum database diperbarui untuk status project. File ini tidak ikut terhapus.
+- `backups/sebelum-versi-2-….db` dibuat tepat sebelum database diperbarui untuk status project. File ini tidak ikut terhapus.
 
 ### Memulihkan backup
 

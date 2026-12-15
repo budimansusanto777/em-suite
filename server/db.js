@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { mkdirSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -65,18 +65,18 @@ CREATE TABLE holds (
 );
 CREATE UNIQUE INDEX one_open_hold ON holds(item_id) WHERE to_date IS NULL;
 ALTER TABLE history ADD COLUMN cause_hold INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE history ADD COLUMN hold_id INTEGER;
 ALTER TABLE topics ADD COLUMN status TEXT;
 PRAGMA user_version = 2;
 `;
 
 const UPGRADES = [SCHEMA, HOLDS];
 
-/** Keeps a copy from before an upgrade. A copy from an earlier attempt is at least as old, so it stays. */
+/** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {
-  const dir = join(dirname(path), 'backups'), copy = join(dir, `sebelum-versi-${version}.db`);
-  if (existsSync(copy)) return;
+  const stamp = new Date().toISOString().replace(/[-:.Z]/g, '').replace('T', '-');
+  const dir = join(dirname(path), 'backups'), copy = join(dir, `sebelum-versi-${version}-${stamp}.db`);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
-  rmSync(`${copy}.partial`, { force: true });
   db.prepare('VACUUM INTO ?').run(`${copy}.partial`);
   renameSync(`${copy}.partial`, copy);
 }

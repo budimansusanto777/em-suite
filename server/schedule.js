@@ -64,11 +64,11 @@ function replaceSteps(db, itemId, texts) {
 
 const causeText = (db, cause) => `Tergeser ${typeOf(db, cause).name}${cause.title ? `: ${cause.title}` : ''}`;
 
-/** `causeHold` is the number of weekdays of this move that a deprio excuses. */
-function moveTarget(db, item, to, reason, cause, causeHold = 0) {
-  db.prepare(`INSERT INTO history (item_id, from_date, to_date, reason, cause_item_id, cause_away, cause_hold, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(item.id, item.current_end, to, reason, cause?.id ?? null, cause ? typeOf(db, cause).away : 0, causeHold, new Date().toISOString());
+/** `hold` is the deprio that this move ends, and `days` the weekdays of the move it excuses. */
+function moveTarget(db, item, to, reason, cause, { hold = null, days = 0 } = {}) {
+  db.prepare(`INSERT INTO history (item_id, from_date, to_date, reason, cause_item_id, cause_away, cause_hold, hold_id, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(item.id, item.current_end, to, reason, cause?.id ?? null, cause ? typeOf(db, cause).away : 0, days, hold?.id ?? null, new Date().toISOString());
   db.prepare('UPDATE items SET current_end = ? WHERE id = ?').run(to, item.id);
 }
 
@@ -127,10 +127,18 @@ function undoLast(db, itemId) {
   if (!last) throw new InputError('Tidak ada perubahan target yang bisa dibatalkan.');
   db.prepare('UPDATE history SET cancelled = 1 WHERE id = ?').run(last.id);
   db.prepare('UPDATE items SET current_end = ? WHERE id = ?').run(last.from_date, itemId);
+  return last;
 }
 
-export function cancelTarget(db, { id }) {
-  tx(db, () => undoLast(db, plannedWork(db, id).id));
+/** Undoing the move that ended a deprio puts the item back on deprio, so that it can resume with another target. */
+export function cancelTarget(db, { id }, today) {
+  tx(db, () => {
+    const { hold_id: holdId } = undoLast(db, plannedWork(db, id).id);
+    if (!holdId) return;
+    const blocked = openHold(db, id);
+    if (blocked) endHold(db, blocked, today);
+    db.prepare('UPDATE holds SET to_date = NULL WHERE id = ?').run(holdId);
+  });
 }
 
 export function deleteItem(db, { id, revertPushes }) {
@@ -150,7 +158,7 @@ export function deleteItem(db, { id, revertPushes }) {
 function moveForDeprio(db, item, hold, to) {
   const dayBefore = addDays(hold.from_date, -1);
   const excused = weekdaysAfter(item.current_end > dayBefore ? item.current_end : dayBefore, to);
-  moveTarget(db, item, to, `Deprio: ${hold.reason}`, null, excused);
+  moveTarget(db, item, to, `Deprio: ${hold.reason}`, null, { hold, days: excused });
 }
 
 /** A hold that started today was a correction, so it leaves no trace. */
@@ -195,15 +203,13 @@ export function setTarget(db, { id, to, reason, causeItemId }) {
   });
 }
 
+/** A hold stays as it is: finished work shows as Selesai, and reopening brings the hold back. */
 export function finishItem(db, { id, doneOn }, today) {
   tx(db, () => {
     const item = work(db, id);
     date(doneOn, 'doneOn');
     if (doneOn > today) throw new InputError('Tanggal selesai tidak boleh setelah hari ini.', 'doneOn');
     if (doneOn < item.start) throw new InputError('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'doneOn');
-    const hold = openHold(db, id);
-    if (hold?.kind === 'deprio' && doneOn > item.current_end && doneOn >= hold.from_date) moveForDeprio(db, item, hold, doneOn);
-    if (hold) endHold(db, hold, today);
     db.prepare('UPDATE items SET done_on = ? WHERE id = ?').run(doneOn, id);
   });
 }

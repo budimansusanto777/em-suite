@@ -73,3 +73,9 @@ test('semua project tanpa checklist: progress tidak bisa dihitung', () => {
   state.items.forEach((i) => { i.steps = []; });
   assert.match(heading(render(state)), /^Progress belum bisa dihitung\. /);
 });
+
+test('batang menyebut apakah saringannya aktif', () => {
+  const html = render(sampleState(), { filter: 'Ongoing' });
+  assert.match(html, /id="bar-1-1"[^>]*aria-pressed="true"/);
+  assert.doesNotMatch(html, /id="bar-\d+-3"[^>]*aria-pressed="true"/);
+});

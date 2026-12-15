@@ -105,3 +105,25 @@ test('laporan menampilkan status dan tidak menghitung masa deprio', () => {
   assert.match(row, /Deprio, target 18 Des/);
   assert.match(row, /6 hari/); // 1 to 8 December.
 });
+
+test('pekerjaan deprio yang targetnya lama lewat tetap tampil di timeline', () => {
+  const { state, item } = held(1, 'deprio');
+  Object.assign(item, { start: '2026-09-01', plannedEnd: '2026-09-18', currentEnd: '2026-09-18', history: [] });
+  const html = bar(renderTimeline(state, { semesterId: null }, TODAY), 1);
+  assert.match(html, /class="item paused"/);
+  assert.doesNotMatch(html, /f-late/);
+});
+
+test('cuti di dalam masa deprio tidak disebut memotong waktu', () => {
+  const state = sampleState(), item = hold(state.items.find((i) => i.id === 10), 'deprio');
+  Object.assign(item, { start: '2026-12-07' });
+  item.holds[0].to = '2026-12-15';
+  state.items = state.items.filter((i) => i === item || i.typeId !== 3);
+  const type = state.types.find((t) => t.away);
+  state.items.push({ ...item, id: 99, typeId: type.id, okrId: null, title: '', start: '2026-12-10', plannedEnd: '2026-12-11', currentEnd: '2026-12-11', holds: [], history: [] });
+  assert.doesNotMatch(statusText(state, item, TODAY), /Terpotong/);
+});
+
+test('form status memfokuskan pilihan yang sedang berlaku', () => {
+  assert.match(statusForm(held(1, 'deprio').item, TODAY), /value="deprio" checked autofocus/);
+});

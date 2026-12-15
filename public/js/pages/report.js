@@ -55,7 +55,7 @@ export function renderReport(state, chosen, today) {
       <label class="f">Engineer<select name="engineerId"><option value="">Semua</option>${opts(state.engineers.map((e) => [e.id, e.name]), view.engineerId)}</select></label><button class="btn main">Tarik data</button></form>
     ${work.length ? `<div class="report" tabindex="0" role="region" aria-label="Estimasi dan aktual"><table><thead><tr><th>Pekerjaan</th><th class="num">Estimasi</th><th class="num">Aktual</th><th>Selisih</th><th>Status</th><th>Progress</th></tr></thead>
       ${groups.map(([e, items]) => `<tbody><tr><th scope="rowgroup" colspan="6">${esc(e.name)}</th></tr>${items.map(row).join('')}</tbody>`).join('')}</table></div>
-      <p class="muted footnote">Dihitung dalam hari kerja, tidak termasuk cuti. Pekerjaan yang hanya sebagian masuk rentang tetap dihitung penuh.</p>` : '<p class="muted">Ubah tanggalnya atau pilih semua engineer.</p>'}
+      <p class="muted footnote">Dihitung dalam hari kerja, tidak termasuk cuti dan masa deprio. Pekerjaan yang hanya sebagian masuk rentang tetap dihitung penuh.</p>` : '<p class="muted">Ubah tanggalnya atau pilih semua engineer.</p>'}
     <section><h2>Tambahan di luar OKR</h2>${list(extra, extraRow)}</section>
     <section><h2>Tidak tersedia</h2>${list(away, (i) => `<li><span>${nameOf(state, i)}, ${esc(itemLabel(state, i))}</span><span>${fmt(i.start)} sampai ${fmt(i.currentEnd)}</span></li>`)}</section></div>`;
 }

@@ -45,8 +45,10 @@ export function statusOf(item, today) {
   return item.start > today ? 'Belum mulai' : 'Ongoing';
 }
 
+const openDeprio = (item) => item.holds.find((h) => h.kind === 'deprio' && !h.to && !(item.doneOn <= h.from));
+
 /** Days under deprio. Work resumes on `to`, so that day counts again. */
-const pauses = (item) => item.holds.filter((h) => h.kind === 'deprio')
+export const pauses = (item) => item.holds.filter((h) => h.kind === 'deprio' && (h.to || h === openDeprio(item)))
   .map((h) => ({ start: h.from, end: h.to ? addDays(h.to, -1) : '9999-12-31' }));
 
 export const actualDays = (item, today, away) => workdays(item.start, item.doneOn ?? today, [...away, ...pauses(item)]);
@@ -60,14 +62,42 @@ export function progress(item) {
   return item.steps.length ? Math.round(doneSteps(item) / item.steps.length * 100) : null;
 }
 
-/** Weekdays an item moved past its original target, split into leave, deprio and everything else. */
+/**
+ * Weekdays an item moved past its original target, split into leave, deprio and everything else.
+ * Follows the target move by move: moving it earlier takes back the reasons it had, so a later delay needs its own.
+ */
 export function shift(item) {
-  const total = weekdaysAfter(item.plannedEnd, item.doneOn ?? item.currentEnd);
-  const active = item.history.filter((h) => !h.cancelled);
-  const byLeave = active.filter((h) => h.causeAway).reduce((n, h) => n + weekdaysAfter(h.from, h.to), 0);
-  const byHold = active.reduce((n, h) => n + (h.causeHold ?? 0), 0);
-  const leave = Math.min(total, byLeave), held = Math.min(total - leave, byHold);
-  return { total, leave, held, late: total - leave - held };
+  // `before` is the delay that had already passed when a deprio started. `early` is the lead on the original target.
+  const n = { late: 0, held: 0, leave: 0, before: 0 };
+  let at = item.plannedEnd, early = 0;
+  function move(to, reason, excused = Infinity) {
+    let back = weekdaysAfter(to, at), ahead = weekdaysAfter(at, to);
+    for (const key of Object.keys(n)) {
+      const cut = Math.min(n[key], back);
+      n[key] -= cut;
+      back -= cut;
+    }
+    const lead = Math.min(early, ahead);
+    early += back - lead;
+    ahead -= lead;
+    n[reason] += Math.min(ahead, excused);
+    n.before += Math.max(0, ahead - excused);
+    at = to;
+  }
+
+  for (const h of item.history) {
+    if (h.cancelled) continue;
+    if (h.causeHold) move(h.to, 'held', h.causeHold);
+    else move(h.to, h.causeAway ? 'leave' : 'late');
+  }
+  if (at !== item.currentEnd) move(item.currentEnd, 'late');
+  if (item.doneOn) {
+    const hold = openDeprio(item), dayBefore = hold && addDays(hold.from, -1);
+    if (hold && item.doneOn > at) move(item.doneOn, 'held', weekdaysAfter(at > dayBefore ? at : dayBefore, item.doneOn));
+    else move(item.doneOn, 'late');
+  }
+  const late = n.late + n.before;
+  return { total: n.leave + n.held + late, leave: n.leave, held: n.held, late };
 }
 
 export function condition(item, today, away) {

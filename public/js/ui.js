@@ -1,5 +1,5 @@
 import {
-  awayRanges, condition, exceedsSemester, isAway, isDeprio, itemLabel, openHold, progress, shift, statusOf, usedPercent, workdays,
+  awayRanges, condition, exceedsSemester, isAway, isDeprio, itemLabel, openHold, pauses, progress, shift, statusOf, usedPercent, workdays,
 } from '../../shared/calc.js';
 import { weekdaysAfter } from '../../shared/dates.js';
 
@@ -56,7 +56,7 @@ export function statusText(state, item, today) {
   if (exceedsSemester(item, semester)) out.push(`<span class="late">Lewat akhir ${esc(semester.name)}</span>`);
   const away = awayRanges(state, item.engineerId);
   if (condition(item, today, away) === 'Tertinggal') out.push('<span class="warn">Tertinggal dari waktu</span>');
-  const cut = workdays(item.start, item.currentEnd, []) - workdays(item.start, item.currentEnd, away) - leave;
+  const paused = pauses(item), cut = workdays(item.start, item.currentEnd, paused) - workdays(item.start, item.currentEnd, [...paused, ...away]) - leave;
   if (cut > 0) out.push(`<span>Terpotong ${cut} hari kerja karena tidak tersedia</span>`);
   return out.join(', ') || '<span class="muted">Sesuai rencana</span>';
 }

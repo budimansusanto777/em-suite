@@ -91,7 +91,7 @@ function resumeTarget(item, hold, today) {
 
 export function statusForm(item, today) {
   const hold = openHold(item), kind = hold?.kind ?? '', auto = statusOf({ ...item, holds: [] }, today);
-  const choice = (value, name, hint) => `<label><input type="radio" name="kind" value="${value}"${kind === value ? ' checked' : ''}><span>${name}<small>${hint}</small></span></label>`;
+  const choice = (value, name, hint) => `<label><input type="radio" name="kind" value="${value}"${kind === value ? ' checked autofocus' : ''}><span>${name}<small>${hint}</small></span></label>`;
   return form('status', item.id, `${title(`Ubah status ${item.title}`)}
     <fieldset class="choice"><legend>Status</legend>
       ${choice('', `Otomatis, sekarang ${auto}`, 'Mengikuti tanggal mulai dan tombol Selesai.')}

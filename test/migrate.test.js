@@ -29,9 +29,12 @@ test('database lama disalin dulu, lalu ditambah tanpa mengubah isinya', () => {
   assert.equal(readState(db).meetings[0].topics[0].status, null);
   db.close();
   assert.equal(version(path), 2);
-  assert.equal(version(join(dir, 'backups', 'sebelum-versi-2.db')), 1);
+  const copies = readdirSync(join(dir, 'backups'));
+  assert.equal(copies.length, 1);
+  assert.match(copies[0], /^sebelum-versi-2-\d{8}-\d{9}\.db$/);
+  assert.equal(version(join(dir, 'backups', copies[0])), 1);
   openDb(path).close();
-  assert.deepEqual(readdirSync(join(dir, 'backups')), ['sebelum-versi-2.db']);
+  assert.deepEqual(readdirSync(join(dir, 'backups')), copies);
 });
 
 test('upgrade yang gagal tidak meninggalkan data setengah jadi', () => {
@@ -55,4 +58,13 @@ test('database baru tidak perlu salinan, dan versi yang lebih baru ditolak', () 
   db.exec('PRAGMA user_version = 99');
   db.close();
   assert.throws(() => openDb(path), /versi EM-Suite yang lebih baru/);
+});
+
+test('file versi 1 yang dipulihkan disalin lagi, tanpa menimpa salinan pertama', () => {
+  version1();
+  openDb(path).close();
+  rmSync(path);
+  version1();
+  openDb(path).close();
+  assert.equal(readdirSync(join(dir, 'backups')).length, 2);
 });

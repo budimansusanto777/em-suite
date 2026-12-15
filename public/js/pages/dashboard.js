@@ -39,7 +39,7 @@ export function renderDashboard(state, view, today) {
 
   const bar = ({ name, id, mine }) => `<li><span>${name}</span><div class="stack" style="width:${mine.length / most * 100}%">${STATUSES
     .map((s, n) => [s, n, count(s, mine)]).filter(([, , total]) => total)
-    .map(([s, n, total]) => `<button id="bar-${id}-${n}" class="${statusClass(s)}${ink(s)} ${dim(s)}" style="flex:${total}" data-act="dashSlice" data-v="${s}" title="${name}, ${s}: ${total} project" aria-label="${name}, ${s}: ${total} project">${total}</button>`).join('')}</div></li>`;
+    .map(([s, n, total]) => `<button id="bar-${id}-${n}" class="${statusClass(s)}${ink(s)} ${dim(s)}" style="flex:${total}" data-act="dashSlice" data-v="${s}" aria-pressed="${view.filter === s}" title="${name}, ${s}: ${total} project" aria-label="${name}, ${s}: ${total} project">${total}</button>`).join('')}</div></li>`;
 
   function row(i) {
     const value = progress(i), hold = openHold(i), running = !i.doneOn && !isDeprio(i) && i.start <= today;

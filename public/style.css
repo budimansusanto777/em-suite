@@ -1,7 +1,7 @@
 :root {
   --bg: #e9eeec; --surface: #fbfcfb; --ink: #16211d; --muted: #52605a; --line: #c9d3cf;
   --okr: #0f5c4d; --adhoc: #d39a2d; --late: #b93518;
-  --st-done: #12805f; --st-going: #3d86c6; --st-blocked: #b93518; --st-deprio: #a3aeaa;
+  --st-done: #12805f; --st-going: #2f77b8; --st-blocked: #b93518; --st-deprio: #a3aeaa;
   --font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }

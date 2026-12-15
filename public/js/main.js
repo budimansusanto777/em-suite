@@ -181,7 +181,7 @@ function open(html) {
   dialog.innerHTML = html;
   if (!dialog.open) return dialog.showModal();
   dialog.scrollTop = 0;
-  dialog.querySelector('input:not(:disabled), select, button')?.focus();
+  (dialog.querySelector('[autofocus]') ?? dialog.querySelector('input:not(:disabled), select, button'))?.focus();
 }
 
 function openDetail(id) {

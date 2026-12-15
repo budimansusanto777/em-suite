@@ -81,14 +81,60 @@ test('target project deprio tidak bisa diubah atau digeser', () => {
   fails(() => add({ typeId: 2, okrId: null, push: { itemId: id, days: 1 } }));
 });
 
-test('selesai saat deprio mengakhiri deprio dan masa tundanya tidak dihitung telat', () => {
+test('masa deprio tidak dihitung telat saat selesai, dan kembali saat dibuka lagi', () => {
   set('deprio', '2026-12-16');
   finishItem(db, { id, doneOn: '2026-12-29' }, '2026-12-30');
-  const i = get();
-  assert.equal(i.holds[0].to, '2026-12-30');
-  assert.deepEqual([shift(i).late, shift(i).held, statusOf(i, '2026-12-30')], [0, 7, 'Selesai']);
+  assert.deepEqual([shift(get()).late, shift(get()).held, statusOf(get(), '2026-12-30')], [0, 7, 'Selesai']);
   reopenItem(db, { id });
-  assert.equal(statusOf(get(), '2026-12-30'), 'Ongoing');
+  assert.deepEqual([statusOf(get(), '2026-12-30'), get().currentEnd], ['Deprio', '2026-12-18']);
+});
+
+test('selesai sebelum target lanjutan tidak menghapus telat dari sebelum deprio', () => {
+  set('deprio', '2026-12-23');
+  set(null, '2026-12-28', { to: '2026-12-31' });
+  finishItem(db, { id, doneOn: '2026-12-29' }, '2026-12-29');
+  assert.deepEqual(shift(get()), { total: 7, leave: 0, held: 5, late: 2 });
+});
+
+test('target lanjutan yang dimajukan lalu mundur karena pekerjaan tetap meleset', () => {
+  set('deprio', '2026-12-09');
+  set(null, '2026-12-16', { to: '2026-12-31' });
+  setTarget(db, { id, to: '2026-12-25', reason: 'Dimajukan' });
+  assert.equal(shift(get()).late, 0);
+  setTarget(db, { id, to: '2026-12-31', reason: 'Salah hitung' });
+  assert.deepEqual(shift(get()), { total: 9, leave: 0, held: 5, late: 4 });
+});
+
+test('target yang dimajukan lalu kembali ke rencana awal tidak meleset', () => {
+  setTarget(db, { id, to: '2026-12-15', reason: 'Dimajukan' });
+  setTarget(db, { id, to: '2026-12-18', reason: 'Kembali' });
+  assert.equal(shift(get()).late, 0);
+  setTarget(db, { id, to: '2026-12-21', reason: 'Mundur' });
+  assert.equal(shift(get()).late, 1);
+});
+
+test('membatalkan target lanjutan mengembalikan deprio', () => {
+  set('deprio', '2026-12-09');
+  set('blocked', '2026-12-16', { to: '2027-01-20' });
+  cancelTarget(db, { id }, '2026-12-17');
+  assert.deepEqual([statusOf(get(), '2026-12-17'), get().currentEnd, get().holds.filter((h) => !h.to).length], ['Deprio', '2026-12-18', 1]);
+  set(null, '2026-12-17', { to: '2026-12-25' });
+  assert.deepEqual(shift(get()), { total: 5, leave: 0, held: 5, late: 0 });
+});
+
+test('mengoreksi tanggal selesai menghitung ulang masa deprio', () => {
+  set('deprio', '2026-12-16');
+  finishItem(db, { id, doneOn: '2026-12-18' }, '2026-12-30');
+  finishItem(db, { id, doneOn: '2026-12-29' }, '2026-12-30');
+  assert.deepEqual([shift(get()).late, shift(get()).held], [0, 7]);
+});
+
+test('selesai sebelum atau tepat di hari mulai deprio tetap telat', () => {
+  set('deprio', '2026-12-23');
+  for (const [doneOn, late] of [['2026-12-30', 2], ['2026-12-22', 2], ['2026-12-23', 3]]) {
+    finishItem(db, { id, doneOn }, '2026-12-30');
+    assert.equal(shift(get()).late, late);
+  }
 });
 
 test('status hanya untuk pekerjaan yang belum selesai', () => {

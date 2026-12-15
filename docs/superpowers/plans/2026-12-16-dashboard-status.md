@@ -18,8 +18,8 @@ State: `item.holds [{ id, kind, reason, from, to }]`, `history[].causeHold`, `to
 
 ## Tasks
 
-1. **Storage** (`server/db.js`, `server/state.js`): ordered migrations. An existing file is copied to `backups/sebelum-versi-2.db` first. A database newer than the app is refused.
-2. **Command** (`server/schedule.js`): `setStatus(db, { id, kind, reason, to }, today)`. Reason required for a hold. Leaving Deprio requires a target that is today or later, or the unchanged one. A hold opened and closed on one day leaves no trace. `finishItem` closes the hold. `setTarget`, `cancelTarget` and pushes refuse a Deprio item.
+1. **Storage** (`server/db.js`, `server/state.js`): ordered migrations. An existing file is copied to `backups/sebelum-versi-2-<time>.db` first. A database newer than the app is refused.
+2. **Command** (`server/schedule.js`): `setStatus(db, { id, kind, reason, to }, today)`. Reason required for a hold. Leaving Deprio requires a target that is today or later, or the unchanged one. A hold opened and closed on one day leaves no trace. `finishItem` leaves the hold, so reopening restores it. Undoing the move that ended a deprio reopens that deprio (`history.hold_id`). `setTarget`, `cancelTarget` and pushes refuse a Deprio item.
 3. **Calculation** (`shared/calc.js`): `openHold`, `isDeprio`, `statusOf`, `STATUSES`; `actualDays` skips deprio days; `shift` returns `held`; `condition` returns `Deprio`; `okrCondition` and `okrProgress` leave Deprio out.
 4. **Existing pages**: status form, item detail, 1 on 1, Timeline, OKR, Laporan.
 5. **Dashboard** (`public/js/pages/dashboard.js`): percent, status ring, bars per engineer, filters, list. Five menu items fit a 390px screen.
