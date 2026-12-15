@@ -33,20 +33,34 @@ Buka http://localhost:4817. Tekan `Ctrl+C` di terminal untuk berhenti.
 
 Adhoc dan cuti ditambahkan dari Timeline. Kalau menggeser project, pilih project-nya di **Menggeser project** supaya penyebabnya tercatat.
 
+## Status project
+
+Status mengikuti tanggal: **Belum mulai**, **Ongoing**, lalu **Selesai**. Dua status lain dipilih sendiri lewat **Ubah status**, di detail pekerjaan atau di halaman 1 on 1, dan wajib diberi alasan:
+
+- **Blocked**: tertahan pihak lain. Target tetap berlaku, jadi project masih bisa tertinggal atau meleset.
+- **Deprio**: sengaja ditunda. Project keluar dari persentase, tertinggal, dan meleset. Targetnya tidak bisa diubah sampai dilanjutkan.
+
+Saat project deprio dilanjutkan, isi target barunya. Mundurnya tercatat karena deprio, bukan meleset. Keterlambatan dari sebelum deprio tetap dihitung.
+
+## Dashboard
+
+Dashboard merangkum project OKR per semester dan per engineer. Adhoc tidak ikut dihitung. Klik potongan grafik, batang, atau tombol jumlahnya untuk menyaring daftar di bawahnya.
+
 ## Arti kondisi
 
 Progress dihitung dari checklist. Waktu terpakai adalah hari kerja yang sudah berjalan dibagi estimasi.
 
 | Kondisi | Arti |
 |---|---|
-| Meleset | Target sudah lewat, atau mundur dari rencana awal karena selain cuti |
+| Meleset | Target sudah lewat, atau mundur dari rencana awal karena selain cuti dan deprio |
 | Tertinggal | Waktu terpakai minimal 20 poin di atas progress |
 | Belum ada checklist | Sudah mulai, tetapi progress tidak bisa dihitung |
 | Sesuai | Berjalan sesuai rencana |
 | Belum mulai | Tanggal mulainya setelah hari ini |
+| Deprio | Sengaja ditunda, jadi tidak dihitung |
 | Selesai | Sudah punya tanggal selesai |
 
-Kondisi OKR mengikuti project yang paling bermasalah. Target yang mundur karena cuti diberi keterangan, tetapi tidak dihitung Meleset.
+Kondisi OKR mengikuti project yang paling bermasalah. Project deprio diabaikan selama masih ada project lain yang berjalan. Target yang mundur karena cuti atau deprio diberi keterangan, tetapi tidak dihitung Meleset.
 
 Hari kerja adalah Senin sampai Jumat. Libur nasional tidak dikenali otomatis, jadi catat sebagai jadwal berjenis Cuti untuk setiap engineer.
 
@@ -56,6 +70,7 @@ Semua data ada di `~/Library/Application Support/EM-Suite/`:
 
 - `em-suite.db` adalah database-nya.
 - `backups/` berisi salinan harian. Backup dibuat saat aplikasi dijalankan, dan 14 terakhir disimpan. Aplikasi yang dibiarkan menyala berhari-hari tidak membuat backup baru.
+- `backups/sebelum-versi-2.db` dibuat sekali, tepat sebelum database diperbarui untuk status project. File ini tidak ikut terhapus.
 
 ### Memulihkan backup
 
