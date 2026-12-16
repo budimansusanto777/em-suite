@@ -12,7 +12,7 @@ export class InputError extends Error {
 }
 
 /** Version 1. Never edit: existing databases were made with it. */
-export const SCHEMA = `
+const SCHEMA = `
 CREATE TABLE engineers (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE semesters (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, start TEXT NOT NULL, end TEXT NOT NULL);
 CREATE TABLE types (
@@ -77,7 +77,20 @@ UPDATE items SET priority = 'medium' WHERE okr_id IS NOT NULL;
 PRAGMA user_version = 3;
 `;
 
-const UPGRADES = [SCHEMA, HOLDS, PRIORITY];
+/** Action items live with their meetings, so follow ups for other people have their own table. */
+const FOLLOW_UPS = `
+CREATE TABLE followups (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, text TEXT NOT NULL, person TEXT NOT NULL, due TEXT,
+  item_id INTEGER REFERENCES items(id) ON DELETE SET NULL, done_on TEXT
+);
+ALTER TABLE actions ADD COLUMN due TEXT;
+ALTER TABLE actions ADD COLUMN item_id INTEGER REFERENCES items(id) ON DELETE SET NULL;
+ALTER TABLE items ADD COLUMN result TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 4;
+`;
+
+/** One script per version, oldest first. */
+export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS];
 
 /** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {

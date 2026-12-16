@@ -86,5 +86,5 @@ test('project tiap engineer urut menurut priority', () => {
   state.items.find((i) => i.id === 3).priority = 'high';
   const html = render(state, { engineerId: 1 });
   assert.deepEqual(rows(html), [3, 1]);
-  assert.match(html, /<td>High<\/td>.*<td>Medium<\/td>/s);
+  assert.match(html, /<td>High<\/td>.*<td>Normal<\/td>/s);
 });

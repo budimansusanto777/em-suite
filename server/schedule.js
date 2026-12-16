@@ -206,13 +206,24 @@ export function setTarget(db, { id, to, reason, causeItemId }) {
 }
 
 /** A hold stays as it is: finished work shows as Selesai, and reopening brings the hold back. */
-export function finishItem(db, { id, doneOn }, today) {
+export function finishItem(db, { id, doneOn, result }, today) {
   tx(db, () => {
     const item = work(db, id);
     date(doneOn, 'doneOn');
     if (doneOn > today) throw new InputError('Tanggal selesai tidak boleh setelah hari ini.', 'doneOn');
     if (doneOn < item.start) throw new InputError('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'doneOn');
     db.prepare('UPDATE items SET done_on = ? WHERE id = ?').run(doneOn, id);
+    if (result !== undefined) setResult(db, { id, result });
+  });
+}
+
+/** What a finished project achieved, in the lead's own words. */
+export function setResult(db, { id, result }) {
+  tx(db, () => {
+    const item = work(db, id);
+    if (!item.okr_id) throw new InputError('Hanya project OKR yang punya hasil.', 'result');
+    if (!item.done_on) throw new InputError('Project ini belum selesai. Tandai selesai dulu.', 'result');
+    db.prepare('UPDATE items SET result = ? WHERE id = ?').run(String(result ?? '').trim(), id);
   });
 }
 

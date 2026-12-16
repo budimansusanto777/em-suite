@@ -5,20 +5,20 @@ Melanjutkan: `2026-12-16-dashboard-status-design.md`
 
 ## Tujuan
 
-Pemilik ingin menandai project mana yang didahulukan, cukup dengan High, Medium, atau Low.
+Pemilik ingin menandai project mana yang didahulukan, cukup dengan High, Normal, atau Low.
 
 ## Perilaku
 
 - Hanya project OKR yang punya priority. Adhoc dan cuti tidak.
-- Bawaannya Medium, termasuk untuk project yang sudah ada sebelum fitur ini.
+- Bawaannya Normal, termasuk untuk project yang sudah ada sebelum fitur ini.
 - Diisi di form Tambah project dan diganti lewat Ubah isi, juga setelah project selesai.
 - Tampil di detail project, halaman OKR, dan Dashboard.
-- Di OKR dan Dashboard, project dalam satu grup diurutkan High, Medium, Low. Kalau sama, menurut tanggal mulai.
+- Di OKR dan Dashboard, project dalam satu grup diurutkan High, Normal, Low. Kalau sama, menurut tanggal mulai.
 - Priority tidak memengaruhi progress, Tertinggal, atau Meleset.
 
 ## Pendekatan
 
-- **Dipilih:** kolom `priority` di `items`. Nilainya `high`, `medium`, `low`, atau kosong untuk jadwal selain project. Database naik ke versi 3 dan disalin dulu.
+- **Dipilih:** kolom `priority` di `items`. Nilainya `high`, `medium` (tampil sebagai Normal), `low`, atau kosong untuk jadwal selain project. Database naik ke versi 3 dan disalin dulu.
 - **Ditolak:** priority di OKR, karena satu OKR bisa punya beberapa project.
 
 ## Tidak termasuk

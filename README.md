@@ -35,7 +35,7 @@ Adhoc dan cuti ditambahkan dari Timeline. Kalau menggeser project, pilih project
 
 ## Priority project
 
-Setiap project punya priority **High**, **Medium**, atau **Low**. Bawaannya Medium. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Priority tidak memengaruhi progress atau kondisi.
+Setiap project punya priority **High**, **Normal**, atau **Low**. Bawaannya Normal. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Priority tidak memengaruhi progress atau kondisi.
 
 ## Status project
 
@@ -45,6 +45,18 @@ Status mengikuti tanggal: **Belum mulai**, **Ongoing**, lalu **Selesai**. Dua st
 - **Deprio**: sengaja ditunda. Project keluar dari persentase, tertinggal, dan meleset. Targetnya tidak bisa diubah sampai dilanjutkan.
 
 Saat project deprio dilanjutkan, isi target barunya. Mundurnya tercatat karena deprio, bukan meleset. Keterlambatan dari sebelum deprio tetap dihitung. Kalau target barunya salah, pilih **Batalkan perubahan terakhir** di detail pekerjaan: project kembali deprio dan bisa dilanjutkan lagi dengan target yang benar.
+
+## Follow Up
+
+Halaman **Follow Up** mengumpulkan semua yang perlu ditindaklanjuti, ke engineer maupun ke orang lain. Pilih **Tambah follow up**, lalu isi untuk siapa. Tenggat dan project boleh kosong. Daftarnya bisa dikelompokkan per tenggat atau per orang. Baris yang dicentang tetap terlihat sampai tampilannya diganti.
+
+Action item 1 on 1 ikut tampil di sini dan bisa diberi tenggat serta project. Kalau dicentang, selesainya tercatat di 1 on 1 yang sedang terbuka. Setelah 1 on 1 itu ditutup, action item-nya tidak bisa diubah lagi.
+
+Follow up milik satu project juga tampil di detail project itu.
+
+## Hasil project
+
+Saat menandai project selesai, isi **Hasil** dengan apa yang berubah setelah project itu. Boleh dikosongkan dan diisi nanti lewat **Isi hasil**. Hasil tampil di detail project, halaman OKR, dan Laporan. Adhoc tidak punya hasil.
 
 ## Dashboard
 
@@ -74,7 +86,7 @@ Semua data ada di `~/Library/Application Support/EM-Suite/`:
 
 - `em-suite.db` adalah database-nya.
 - `backups/` berisi salinan harian. Backup dibuat saat aplikasi dijalankan, dan 14 terakhir disimpan. Aplikasi yang dibiarkan menyala berhari-hari tidak membuat backup baru.
-- `backups/sebelum-versi-….db` dibuat tepat sebelum database diperbarui ke versi baru, misalnya versi 2 untuk status project dan versi 3 untuk priority. File ini tidak ikut terhapus.
+- `backups/sebelum-versi-….db` dibuat tepat sebelum database diperbarui ke versi baru, misalnya versi 3 untuk priority dan versi 4 untuk follow up dan hasil project. File ini tidak ikut terhapus.
 
 ### Memulihkan backup
 

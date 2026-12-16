@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openDb, SCHEMA } from '../server/db.js';
+import { openDb, UPGRADES } from '../server/db.js';
 import { readState } from '../server/state.js';
 
 let dir, path;
@@ -13,7 +13,7 @@ afterEach(() => rmSync(dir, { recursive: true }));
 
 function version1() {
   const db = new DatabaseSync(path);
-  db.exec(`${SCHEMA}
+  db.exec(`${UPGRADES[0]}
     INSERT INTO engineers (name) VALUES ('A'); INSERT INTO okrs (code, name) VALUES ('OKR-1', 'Satu');
     INSERT INTO items (type_id, okr_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (1, 1, 'P', 1, '2026-12-07', '2026-12-18', '2026-12-21', 10);
     INSERT INTO history (item_id, from_date, to_date, reason, created_at) VALUES (1, '2026-12-18', '2026-12-21', 'x', 'y');
@@ -28,10 +28,10 @@ test('database lama disalin dulu, lalu ditambah tanpa mengubah isinya', () => {
   assert.deepEqual([item.title, item.currentEnd, item.holds, item.history[0].causeHold], ['P', '2026-12-21', [], 0]);
   assert.equal(readState(db).meetings[0].topics[0].status, null);
   db.close();
-  assert.equal(version(path), 3);
+  assert.equal(version(path), 4);
   const copies = readdirSync(join(dir, 'backups'));
   assert.equal(copies.length, 1);
-  assert.match(copies[0], /^sebelum-versi-3-\d{8}-\d{9}\.db$/);
+  assert.match(copies[0], /^sebelum-versi-4-\d{8}-\d{9}\.db$/);
   assert.equal(version(join(dir, 'backups', copies[0])), 1);
   openDb(path).close();
   assert.deepEqual(readdirSync(join(dir, 'backups')), copies);
@@ -49,7 +49,7 @@ test('upgrade yang gagal tidak meninggalkan data setengah jadi', () => {
   after.exec('DROP TABLE one_open_hold');
   after.close();
   openDb(path).close();
-  assert.equal(version(path), 3);
+  assert.equal(version(path), 4);
 });
 
 test('database baru tidak perlu salinan, dan versi yang lebih baru ditolak', () => {
@@ -69,14 +69,25 @@ test('file versi 1 yang dipulihkan disalin lagi, tanpa menimpa salinan pertama',
   assert.equal(readdirSync(join(dir, 'backups')).length, 2);
 });
 
-test('project dari versi 2 menjadi Medium, jadwal lain tetap tanpa priority', () => {
+test('project dari versi 2 menjadi Normal, jadwal lain tetap tanpa priority', () => {
   version1();
-  const old = openDb(path);
-  old.exec(`INSERT INTO items (type_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (2, 'Hotfix', 1, '2026-12-08', '2026-12-08', '2026-12-08', 1);
-    ALTER TABLE items DROP COLUMN priority; PRAGMA user_version = 2;`);
+  const old = new DatabaseSync(path);
+  old.exec(`${UPGRADES[1]}
+    INSERT INTO items (type_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (2, 'Hotfix', 1, '2026-12-08', '2026-12-08', '2026-12-08', 1);`);
   old.close();
   const db = openDb(path);
   assert.deepEqual(readState(db).items.map((i) => [i.title, i.priority]), [['P', 'medium'], ['Hotfix', null]]);
   db.close();
-  assert.equal(version(path), 3);
+  assert.equal(version(path), 4);
+});
+
+test('versi 3 mendapat follow up dan hasil kosong, action item lama tetap ada', () => {
+  version1();
+  const old = new DatabaseSync(path);
+  old.exec(`${UPGRADES[1]}${UPGRADES[2]} INSERT INTO actions (engineer_id, text, from_meeting_id) VALUES (1, 'Lama', 1);`);
+  old.close();
+  const db = openDb(path), state = readState(db);
+  assert.deepEqual([state.items[0].result, state.followUps], ['', []]);
+  assert.deepEqual(state.actions, [{ id: 1, engineerId: 1, text: 'Lama', fromMeetingId: 1, doneMeetingId: null, due: null, itemId: null }]);
+  db.close();
 });

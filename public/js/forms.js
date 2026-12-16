@@ -1,6 +1,8 @@
 import { isAway, isDeprio, itemLabel, openHold, PRIORITIES, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
-import { byId, esc, fmt, okrName, opts, progressLine, projectsOf, statusLine, statusText, stepCount, stepList } from './ui.js';
+import {
+  allFollowUps, byId, esc, fmt, followPeople, followRow, okrName, opts, progressLine, projectsOf, resultText, statusLine, statusText, stepCount, stepList,
+} from './ui.js';
 
 const title = (text) => `<h2 id="dlgT">${esc(text)}</h2>`;
 const error = '<p class="late" role="alert" data-error hidden></p>';
@@ -54,6 +56,15 @@ export function editItemForm(state, item) {
 const historyList = (item) => `<h3>Riwayat target</h3><ol class="hist">${item.history.map((h) => `
   <li>${fmt(h.from)} menjadi ${fmt(h.to)}. ${esc(h.reason)}${h.cancelled ? ' <span class="muted">(Dibatalkan)</span>' : ''}</li>`).join('')}</ol>`;
 
+const resultSection = (item) => `<h3>Hasil</h3>${item.result ? resultText(item) : '<p class="muted">Belum diisi.</p>'}
+  <button class="link" data-act="result" data-v="${item.id}">${item.result ? 'Ubah hasil' : 'Isi hasil'}</button>`;
+
+function followUpList(state, item, today) {
+  const list = allFollowUps(state).filter((f) => f.itemId === item.id);
+  return `<h3>Follow up</h3>${list.length ? `<ul class="list follow">${list.map((f) => followRow(state, f, today, { person: true })).join('')}</ul>` : '<p class="muted">Belum ada.</p>'}
+    <button class="link" data-act="addFollow" data-v="${item.id}">Tambah follow up</button>`;
+}
+
 export function itemDetail(state, item, today) {
   const button = (act, text, main) => `<button class="btn${main ? ' main' : ''}" data-act="${act}" data-v="${item.id}">${text}</button>`;
   const away = isAway(state, item), okr = byId(state.okrs, item.okrId);
@@ -70,6 +81,8 @@ export function itemDetail(state, item, today) {
     <p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'Belum ada task Phabricator'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Ubah nomor task' : 'Isi nomor task'}</button>`}</p>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     ${item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
+    ${okr && item.doneOn ? resultSection(item) : ''}
+    ${okr ? followUpList(state, item, today) : ''}
     ${item.history.length ? historyList(item) : ''}
     ${undo ? button('cancelTarget', 'Batalkan perubahan terakhir') : ''}
     ${error}<div class="end">${close}${button('deleteItem', 'Hapus')}${button('edit', 'Ubah isi')}${actions}</div>`;
@@ -105,19 +118,40 @@ export function statusForm(item, today) {
       <small class="muted">Target lama ${fmt(item.currentEnd)}. Mundurnya tercatat karena deprio, bukan meleset.</small></label>` : ''}`, 'Simpan status');
 }
 
+const resultField = (item) => `<label class="f">Hasil (opsional)<textarea name="result" rows="4" placeholder="Apa yang berubah setelah project ini selesai?">
+${esc(item.result)}</textarea></label>`;
+
+export const resultForm = (item) => form('result', item.id, `${title(`Hasil ${item.title}`)}${resultField(item)}`, 'Simpan hasil');
+
 export const finishForm = (item, today) => form('finish', item.id, `${title(`${item.title} selesai`)}
   <p class="muted">Tanggal ini dipakai untuk menghitung hari aktual di Laporan.</p>
-  <label class="f">Tanggal selesai<input type="date" name="doneOn" min="${item.start}" max="${today}" value="${item.doneOn ?? today}" required></label>`, 'Simpan');
+  <label class="f">Tanggal selesai<input type="date" name="doneOn" min="${item.start}" max="${today}" value="${item.doneOn ?? today}" required></label>
+  ${item.okrId ? `${resultField(item)}<p class="muted">Hasil bisa diisi atau diubah nanti.</p>` : ''}`, 'Simpan');
 
 export function deleteItemForm(state, item) {
   const pushed = state.items.filter((i) => !i.doneOn && activeHistory(i).at(-1)?.causeItemId === item.id);
   const back = pushed.map((i) => `${itemLabel(state, i)} ke ${fmt(activeHistory(i).at(-1).from)}`).join(', ');
   return form('delete', item.id, `${title(`Hapus ${itemLabel(state, item)}?`)}
-    <p>Jadwal, checklist, dan riwayat targetnya ikut terhapus dan tidak bisa dikembalikan.</p>
+    <p>Jadwal, checklist, ${item.result ? 'hasil, ' : ''}dan riwayat targetnya ikut terhapus dan tidak bisa dikembalikan.${allFollowUps(state).some((f) => f.itemId === item.id) ? ' Follow up-nya tetap ada.' : ''}</p>
     ${back ? `<label class="check"><input type="checkbox" name="revertPushes" checked><span>Kembalikan target ${esc(back)}</span></label>` : ''}`, 'Hapus');
 }
 
-export const phabForm = (item) => form('phab', item.id, `${title('Task Phabricator')}
+/** For a new follow up `key` is null, and `itemId` the project to start with. */
+export function followUpForm(state, key, itemId = null) {
+  const all = allFollowUps(state), f = all.find((x) => x.key === key), chosen = f ? f.itemId : itemId;
+  const projects = state.items.filter((i) => i.okrId && (!i.doneOn || i.id === chosen));
+  const people = followPeople([...all, ...state.engineers.filter((e) => e.active).map((e) => ({ person: e.name }))]);
+  return form(f?.from ? 'actionItem' : 'followUp', f?.id, `${title(f ? 'Ubah follow up' : 'Tambah follow up')}
+    ${f?.from ? `<p class="muted">Action item dari 1 on 1 ${fmt(f.from.date)}. Tetap tampil juga di halaman 1 on 1.</p>` : ''}
+    <label class="f">Yang perlu di-follow up<input name="text" value="${esc(f?.text)}" required></label>
+    <label class="f">Untuk<input name="person" list="people" value="${esc(f?.person)}" placeholder="Nama orang atau tim" autocomplete="off" required${f?.from ? ' disabled' : ''}></label>
+    <datalist id="people">${people.map((name) => `<option value="${esc(name)}">`).join('')}</datalist>
+    <div class="two"><label class="f">Tenggat (opsional)<input type="date" name="due" value="${f?.due ?? ''}"></label>
+      <label class="f">Project (opsional)<select name="itemId"><option value="">Tidak ada</option>${opts(projects.map((i) => [i.id, itemLabel(state, i)]), chosen)}</select></label></div>
+    ${f && !f.from ? `<div><button type="button" class="btn" data-act="deleteFollow" data-v="${f.id}">Hapus follow up</button></div>` : ''}`, f ? 'Simpan' : 'Tambah');
+}
+
+export const phabForm =(item) => form('phab', item.id, `${title('Task Phabricator')}
   <label class="f">Nomor task<input name="task" value="${esc(item.phabTask)}" placeholder="T12345"></label>
   <p class="muted">Kosongkan untuk menghapus nomornya.</p>`, 'Simpan');
 

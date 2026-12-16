@@ -240,7 +240,7 @@ test('OKR dan jenis yang dipakai jadwal tidak bisa dihapus', () => {
   fails(() => saveTypes(db, { list: types.map((t) => (t.name === 'Adhoc' ? { ...t, away: true } : t)) }), 'away');
 });
 
-test('priority project: bawaannya Medium, bisa diubah, dan diperiksa', () => {
+test('priority project: bawaannya Normal, bisa diubah, dan diperiksa', () => {
   const p = project(DEC);
   assert.equal(get(p).priority, 'medium');
   assert.equal(get(project({ ...DEC, priority: 'high' })).priority, 'high');

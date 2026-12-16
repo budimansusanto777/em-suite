@@ -74,7 +74,7 @@ test('semester terpilih yang sudah dihapus kembali ke semua semester', () => {
 
 test('project dalam satu OKR urut menurut priority, lalu tanggal mulai', () => {
   const s = sampleState(), titles = () => [...group(renderOkr(s, { semesterId: 1 }, TODAY), 'OKR-1').matchAll(/data-act="detail"[^>]*>([^<]*)<\/button><\/td><td>(\w+)</g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(titles(), [['Ubah alur approval', 'Medium'], ['Halaman approval', 'Medium']]);
+  assert.deepEqual(titles(), [['Ubah alur approval', 'Normal'], ['Halaman approval', 'Normal']]);
   s.items.find((i) => i.id === 10).priority = 'high';
   s.items.find((i) => i.id === 1).priority = 'low';
   assert.deepEqual(titles(), [['Halaman approval', 'High'], ['Ubah alur approval', 'Low']]);

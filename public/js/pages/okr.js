@@ -1,7 +1,7 @@
 import {
   actualDays, awayRanges, byPriority, condition, exceedsSemester, LAG_POINTS, okrCondition, okrProgress, PRIORITIES, progress, usedPercent,
 } from '../../../shared/calc.js';
-import { byId, esc, fmt, meter, okrName, opts, projectsOf, semesterOf } from '../ui.js';
+import { byId, esc, fmt, meter, okrName, opts, projectsOf, resultText, semesterOf } from '../ui.js';
 
 export const defaultSemester = (state, today) => state.semesters.find((s) => s.start <= today && today <= s.end)?.id ?? null;
 
@@ -18,7 +18,7 @@ export function renderOkr(state, view, today) {
 
   function project(i) {
     const value = progress(i), used = usedPercent(i, today, away(i)), days = actualDays(i, today, away(i));
-    return `<tr><td><button class="link" data-act="detail" data-v="${i.id}">${esc(i.title)}</button></td><td>${PRIORITIES[i.priority]}</td><td>${esc(byId(state.engineers, i.engineerId).name)}</td>
+    return `<tr><td><button class="link" data-act="detail" data-v="${i.id}">${esc(i.title)}</button>${resultText(i)}</td><td>${PRIORITIES[i.priority]}</td><td>${esc(byId(state.engineers, i.engineerId).name)}</td>
       <td>${value === null ? 'Belum ada checklist' : `${value}%${meter(value, used)}`}</td>
       <td>${i.start > today ? 'Belum mulai' : `${used}%<small>${days} dari ${i.estimate} hari</small>`}</td>
       <td>${fmt(endOf(i))}${exceedsSemester(i, semesterOf(state, i)) ? '<small class="late">lewat akhir semester</small>' : ''}</td><td>${tag(condition(i, today, away(i)))}</td></tr>`;

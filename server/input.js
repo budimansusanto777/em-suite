@@ -16,7 +16,10 @@ export function date(value, field, row) {
   return value;
 }
 
-const TABLES = new Set(['engineers', 'semesters', 'types', 'okrs', 'items', 'steps', 'meetings', 'actions']);
+/** A date, or null when it was left empty. */
+export const optionalDate = (value, field) => (value ? date(value, field) : null);
+
+const TABLES = new Set(['engineers', 'semesters', 'types', 'okrs', 'items', 'steps', 'meetings', 'actions', 'followups']);
 
 /** The row with this id, or an InputError when another tab already removed it. */
 export function existing(db, table, id) {
@@ -24,4 +27,11 @@ export function existing(db, table, id) {
   const row = Number.isInteger(id) ? db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) : undefined;
   if (!row) throw new InputError(GONE);
   return row;
+}
+
+/** The id of an OKR project, or null when none was chosen. */
+export function projectId(db, id, field) {
+  if (!id) return null;
+  if (!existing(db, 'items', id).okr_id) throw new InputError('Pilih project OKR.', field);
+  return id;
 }

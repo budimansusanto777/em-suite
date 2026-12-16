@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { todayLocal } from '../shared/dates.js';
 import * as catalog from './catalog.js';
 import { InputError, tx } from './db.js';
+import * as followups from './followups.js';
 import * as meetings from './meetings.js';
 import * as schedule from './schedule.js';
 import { readState } from './state.js';
@@ -19,7 +20,7 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const COMMANDS = new Map(Object.entries({ ...catalog, ...schedule, ...meetings }));
+const COMMANDS = new Map(Object.entries({ ...catalog, ...schedule, ...meetings, ...followups }));
 /** Commands that count as discussing the item when sent from the 1 on 1 page. */
 const DISCUSSES = { setTarget: 'late', finishItem: 'done' };
 

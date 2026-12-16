@@ -80,6 +80,49 @@ export const stepCount = (item) => `${item.steps.filter((s) => s.done).length} d
 export const stepList = (item) => (item.steps.length ? `<ul class="steps">${item.steps.map((s) => `
   <li><label class="check"><input type="checkbox" data-act="check" data-v="${s.id}"${s.done ? ' checked' : ''}><span>${esc(s.text)}</span></label></li>`).join('')}</ul>` : '');
 
+/** What a finished project achieved, or a button to fill it in. Other work has no result. */
+export function resultText(item) {
+  if (!item.okrId || !item.doneOn) return '';
+  return item.result ? `<p class="result">${esc(item.result)}</p>`
+    : `<small class="muted">Hasil belum diisi. <button class="link" data-act="result" data-v="${item.id}" aria-label="Isi hasil ${esc(item.title)}">Isi hasil</button></small>`;
+}
+
+/**
+ * Follow ups and 1 on 1 action items in one shape. The letter in `key` says which of the two it is.
+ * `locked` means that a closed 1 on 1 reports the action item as done.
+ */
+export function allFollowUps(state) {
+  return [
+    ...state.followUps.map((f) => ({ ...f, key: `f${f.id}`, done: Boolean(f.doneOn), locked: false })),
+    ...state.actions.map((a) => {
+      const doneIn = byId(state.meetings, a.doneMeetingId);
+      return {
+        id: a.id, key: `a${a.id}`, text: a.text, person: byId(state.engineers, a.engineerId).name, due: a.due, itemId: a.itemId,
+        from: byId(state.meetings, a.fromMeetingId), done: Boolean(doneIn), doneIn, locked: Boolean(doneIn?.closed),
+      };
+    }),
+  ];
+}
+
+export const followPeople = (list) => [...new Set(list.map((f) => f.person))].sort((a, b) => a.localeCompare(b, 'id'));
+
+function dueText(f, today) {
+  if (f.done) return f.doneIn ? `Selesai di 1 on 1 ${fmt(f.doneIn.date)}` : `Selesai ${fmt(f.doneOn)}`;
+  if (!f.due) return '<span class="muted">Tanpa tenggat</span>';
+  if (f.due === today) return '<b>Hari ini</b>';
+  if (f.due > today) return fmt(f.due);
+  const days = weekdaysAfter(f.due, today);
+  return `${fmt(f.due)}<br><span class="late">${days ? `Lewat ${days} hari kerja` : 'Lewat tenggat'}</span>`;
+}
+
+/** One line of a follow up list. `person` adds who it is for, and `edit` the project and the button to change it. */
+export function followRow(state, f, today, { person, edit }) {
+  const item = byId(state.items, f.itemId);
+  const about = [person && `Untuk ${esc(f.person)}`, edit && item && `Project ${esc(item.title)}`, f.from && `Dari 1 on 1 ${fmt(f.from.date)}`].filter(Boolean).join('. ');
+  return `<li><label class="check"><input type="checkbox" data-act="tickFollow" data-v="${f.key}"${f.done ? ' checked' : ''}${f.locked ? ' disabled' : ''}><span>${esc(f.text)}${about ? `<small>${about}</small>` : ''}</span></label>
+    <span class="due">${dueText(f, today)}</span>${edit && !f.locked ? `<button class="link" data-act="editFollow" data-v="${f.key}" aria-label="Ubah: ${esc(f.text)}">Ubah</button>` : ''}</li>`;
+}
+
 /** Shown instead of a page that needs at least one active engineer. */
 export const noEngineers = (state) => `<div class="empty"><h1>${state.engineers.length ? 'Semua engineer nonaktif. Aktifkan salah satu untuk mulai.' : 'Belum ada engineer. Tambah engineer untuk mulai.'}</h1>
   <button class="btn main" data-act="engineers">Kelola engineer</button></div>`;

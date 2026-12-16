@@ -9,8 +9,8 @@ export const CONDITIONS = ['Meleset', 'Tertinggal', 'Belum ada checklist', 'Sesu
 /** In the order the Dashboard shows them. */
 export const STATUSES = ['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio'];
 
-/** Most important first. */
-export const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
+/** Most important first. Databases store Normal as `medium`, its first name. */
+export const PRIORITIES = { high: 'High', medium: 'Normal', low: 'Low' };
 
 /** Sorts by priority. Equal ones keep their order. */
 export function byPriority(items) {

@@ -111,3 +111,29 @@ test('klik ganda hanya menutup satu pertemuan', async () => {
   await click('closeMeeting', String(meetings(2).at(-1).id), 2);
   assert.equal(meetings(2).length, before);
 });
+
+test('follow up yang dicentang tetap terlihat sampai halaman diganti', async () => {
+  await otherTab('saveFollowUp', { text: 'Tanya scope', person: 'PM', due: '', itemId: null });
+  await fire('visibilitychange');
+  await click('page', 'follow');
+  assert.match(html(), /Tanya scope/);
+  const box = element({ dataset: { act: 'tickFollow', v: 'f1' }, checked: true });
+  box.ancestors['[data-act]'] = box;
+  await fire('click', { target: box, detail: 1 });
+  assert.equal(readState(db).followUps[0].doneOn, '2026-12-15');
+  assert.match(html(), /data-v="f1" checked/);
+  await click('page', 'okr');
+  await click('page', 'follow');
+  assert.doesNotMatch(html(), /Tanya scope/);
+  await click('followStatus', 'done');
+  assert.match(html(), /Tanya scope/);
+});
+
+test('form follow up dan action item mengirim isian yang benar', async () => {
+  const submit = (form, id, values) => fire('submit', { target: element({ dataset: { form, id }, values, found: { 'button:not([type=button])': element() } }) });
+  await submit('followUp', '1', { text: 'Tanya ulang', person: 'QA', due: '2026-12-18', itemId: '' });
+  const [saved] = readState(db).followUps;
+  assert.deepEqual([saved.text, saved.person, saved.due, saved.itemId], ['Tanya ulang', 'QA', '2026-12-18', null]);
+  await submit('actionItem', String(readState(db).actions[0].id), { text: 'Dari tab lain', due: '2026-12-19', itemId: '' });
+  assert.equal(readState(db).actions[0].due, '2026-12-19');
+});

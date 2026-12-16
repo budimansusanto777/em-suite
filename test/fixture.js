@@ -3,7 +3,7 @@ export function sampleState() {
   let stepId = 100;
   const steps = (...texts) => texts.map((t) => ({ id: stepId++, text: t.replace('+', ''), done: t.startsWith('+') }));
   const item = (o) => ({
-    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, priority: o.okrId ? 'medium' : null, steps: [], history: [], holds: [], ...o,
+    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, priority: o.okrId ? 'medium' : null, result: '', steps: [], history: [], holds: [], ...o,
   });
   return {
     engineers: [1, 2, 3].map((id) => ({ id, name: `Engineer ${'ABC'[id - 1]}`, active: true })),
@@ -45,7 +45,8 @@ export function sampleState() {
       { id: 2, engineerId: 1, text: 'Review desain API approval', fromMeetingId: 2, doneMeetingId: null },
       { id: 3, engineerId: 1, text: 'Minta akses staging', fromMeetingId: 1, doneMeetingId: 2 },
       { id: 4, engineerId: 2, text: 'Buat task Phabricator untuk OKR-2', fromMeetingId: 4, doneMeetingId: null },
-    ],
+    ].map((a) => ({ due: null, itemId: null, ...a })),
+    followUps: [],
   };
 }
 
@@ -54,7 +55,7 @@ export const hold = (item, kind, reason = 'Tunggu vendor') => Object.assign(item
 
 export const TODAY = '2026-12-15';
 
-export const emptyState = () => ({ ...sampleState(), engineers: [], semesters: [], okrs: [], items: [], meetings: [], actions: [] });
+export const emptyState = () => ({ ...sampleState(), engineers: [], semesters: [], okrs: [], items: [], meetings: [], actions: [], followUps: [] });
 
 /** Project 1 finished its slip because of leave only. */
 export function leaveShifted() {
@@ -65,7 +66,7 @@ export function leaveShifted() {
   });
   state.items.push({
     id: 20, typeId: 3, okrId: null, title: '', description: '', engineerId: 1, start: '2026-12-14', plannedEnd: '2026-12-15', currentEnd: '2026-12-15',
-    estimate: 2, doneOn: null, doneReported: false, phabTask: null, priority: null, steps: [], history: [], holds: [],
+    estimate: 2, doneOn: null, doneReported: false, phabTask: null, priority: null, result: '', steps: [], history: [], holds: [],
   });
   return state;
 }

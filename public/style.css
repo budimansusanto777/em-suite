@@ -228,3 +228,14 @@ td small.late { color: var(--late); }
 .choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--okr); }
 .choice small, label.f small { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
 label.f small { margin-top: 6px; }
+
+.followpage { max-width: 900px; }
+.followpage section { margin-top: 32px; }
+.follow .check { align-items: flex-start; padding: 8px 0; }
+.follow .check input { flex: none; margin: 2px 0 0; }
+.follow .check small { display: block; font-size: 13px; color: var(--muted); }
+.follow .due { min-width: 150px; font-size: 14px; }
+.check:has(:disabled), .check :disabled { cursor: not-allowed; }
+dialog .follow li { padding: 6px 0; }
+.result { max-width: 60ch; margin-top: 4px; font-size: 14px; white-space: pre-line; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .followpage .due { margin-left: 32px; } }

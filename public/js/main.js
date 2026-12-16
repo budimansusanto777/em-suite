@@ -3,6 +3,7 @@ import { addDays, todayLocal } from '../../shared/dates.js';
 import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
 import { renderDashboard } from './pages/dashboard.js';
+import { renderFollow } from './pages/follow.js';
 import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
 import { defaultRange, rangeError, renderReport } from './pages/report.js';
@@ -18,6 +19,7 @@ const pages = {
   okr: { name: 'OKR', render: renderOkr, view: null },
   dash: { name: 'Dashboard', render: renderDashboard, view: { semesterId: undefined, engineerId: null, filter: null } },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
+  follow: { name: 'Follow Up', render: renderFollow, view: { status: 'open', group: 'due', person: '', just: new Set() } },
   report: { name: 'Laporan', render: renderReport, view: { engineerId: null } },
 };
 
@@ -125,6 +127,7 @@ function redrawMeetingDate() {
 
 function go(to) {
   saveNotes();
+  pages.follow.view.just.clear();
   page = to;
   app.innerHTML = '';
   render();
@@ -267,7 +270,10 @@ const submits = {
   },
   target: (v, id) => ['setTarget', { id, to: v.to, reason: v.reason, causeItemId: idOrNull(v.causeItemId) }],
   status: (v, id) => ['setStatus', { id, kind: v.kind || null, reason: v.reason, to: v.to }],
-  finish: (v, id) => ['finishItem', { id, doneOn: v.doneOn }],
+  finish: (v, id) => ['finishItem', { id, doneOn: v.doneOn, result: v.result }],
+  result: (v, id) => ['setResult', { id, result: v.result }],
+  followUp: (v, id) => ['saveFollowUp', { id: id ?? undefined, text: v.text, person: v.person, due: v.due, itemId: idOrNull(v.itemId) }],
+  actionItem: (v, id) => ['updateAction', { id, text: v.text, due: v.due, itemId: idOrNull(v.itemId) }],
   delete: (v, id) => ['deleteItem', { id, revertPushes: Boolean(v.revertPushes) }],
   phab: (v, id) => ['setPhabTask', { id, task: v.task }],
   action: (v, id) => ['addAction', { engineerId: id, text: v.text }],
@@ -305,6 +311,17 @@ document.addEventListener('submit', async (ev) => {
 
 // ---------- Clicks ----------
 
+/** Refreshes the detail that was open before a tick, unless the dialog has moved on since. */
+function redrawDetail(shown) {
+  if (dialog.open && shown && shown === detailId) draw(dialog, forms.itemDetail(state, byId(state.items, shown), todayLocal()));
+}
+
+function showFollow(change) {
+  Object.assign(pages.follow.view, change);
+  pages.follow.view.just.clear();
+  render();
+}
+
 const actions = {
   reload: load,
   page: (v) => go(v),
@@ -340,6 +357,18 @@ const actions = {
   },
   dashSlice: (v) => actions.dashFilter(v),
   finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
+  result: (v) => open(forms.resultForm(byId(state.items, Number(v)))),
+  followStatus: (v) => showFollow({ status: v }),
+  followGroup: (v) => showFollow({ group: v }),
+  addFollow: (v) => open(forms.followUpForm(state, null, idOrNull(v))),
+  editFollow: (v) => open(forms.followUpForm(state, v)),
+  deleteFollow: async (v) => { if (await act('deleteFollowUp', { id: Number(v) })) closeDialog(); },
+  tickFollow: async (v, box) => {
+    const shown = detailId, command = v.startsWith('a') ? 'toggleAction' : 'toggleFollowUp';
+    pages.follow.view.just.add(v);
+    if (!await act(command, { id: Number(v.slice(1)), done: box.checked })) { box.checked = !box.checked; return; }
+    redrawDetail(shown);
+  },
   deleteItem: (v) => open(forms.deleteItemForm(state, byId(state.items, Number(v)))),
   phab: (v) => open(forms.phabForm(byId(state.items, Number(v)))),
   meet: (v) => {
@@ -358,7 +387,7 @@ const actions = {
   check: async (v, box) => {
     const shown = detailId;
     if (!await act('toggleStep', { id: Number(v), done: box.checked })) { box.checked = !box.checked; return; }
-    if (dialog.open && shown && shown === detailId) draw(dialog, forms.itemDetail(state, byId(state.items, shown), todayLocal()));
+    redrawDetail(shown);
   },
 };
 
@@ -387,7 +416,8 @@ document.addEventListener('change', (ev) => {
     pages.okr.view.semesterId = idOrNull(ev.target.value);
     render();
   }
-  const dashKey = { dashSemester: 'semesterId', dashEngineer: 'engineerId' }[ev.target.id];
+  if (ev.target.id === 'followPerson') showFollow({ person: ev.target.value });
+  const dashKey ={ dashSemester: 'semesterId', dashEngineer: 'engineerId' }[ev.target.id];
   if (dashKey) {
     Object.assign(pages.dash.view, { [dashKey]: idOrNull(ev.target.value), filter: null });
     render();

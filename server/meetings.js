@@ -1,7 +1,7 @@
 import { awayRanges, isAway, itemLabel, meetingItems, progress, statusOf, usedPercent } from '../shared/calc.js';
 import { nextMeetingDate } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
-import { date, existing, text } from './input.js';
+import { date, existing, optionalDate, projectId, text } from './input.js';
 import { reopenItem } from './schedule.js';
 import { readState } from './state.js';
 
@@ -76,10 +76,24 @@ export function addAction(db, { engineerId, text: value }) {
   });
 }
 
+/** An action item that no closed meeting reports as done. */
+function openAction(db, id) {
+  const action = existing(db, 'actions', id);
+  if (action.done_meeting_id) openMeeting(db, action.done_meeting_id);
+  return action;
+}
+
+export function updateAction(db, { id, text: value, due, itemId }) {
+  tx(db, () => {
+    openAction(db, id);
+    db.prepare('UPDATE actions SET text = ?, due = ?, item_id = ? WHERE id = ?')
+      .run(text(value, 'text', 'Tulis action item-nya.'), optionalDate(due, 'due'), projectId(db, itemId, 'itemId'), id);
+  });
+}
+
 export function toggleAction(db, { id, done }) {
   tx(db, () => {
-    const action = existing(db, 'actions', id);
-    if (action.done_meeting_id) openMeeting(db, action.done_meeting_id);
+    const action = openAction(db, id);
     db.prepare('UPDATE actions SET done_meeting_id = ? WHERE id = ?').run(done ? currentMeeting(db, action.engineer_id).id : null, id);
   });
 }
