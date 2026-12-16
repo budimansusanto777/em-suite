@@ -33,6 +33,10 @@ Buka http://localhost:4817. Tekan `Ctrl+C` di terminal untuk berhenti.
 
 Adhoc dan cuti ditambahkan dari Timeline. Kalau menggeser project, pilih project-nya di **Menggeser project** supaya penyebabnya tercatat.
 
+## Priority project
+
+Setiap project punya priority **High**, **Medium**, atau **Low**. Bawaannya Medium. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Priority tidak memengaruhi progress atau kondisi.
+
 ## Status project
 
 Status mengikuti tanggal: **Belum mulai**, **Ongoing**, lalu **Selesai**. Dua status lain dipilih sendiri lewat **Ubah status**, di detail pekerjaan atau di halaman 1 on 1, dan wajib diberi alasan:
@@ -70,7 +74,7 @@ Semua data ada di `~/Library/Application Support/EM-Suite/`:
 
 - `em-suite.db` adalah database-nya.
 - `backups/` berisi salinan harian. Backup dibuat saat aplikasi dijalankan, dan 14 terakhir disimpan. Aplikasi yang dibiarkan menyala berhari-hari tidak membuat backup baru.
-- `backups/sebelum-versi-2-….db` dibuat tepat sebelum database diperbarui untuk status project. File ini tidak ikut terhapus.
+- `backups/sebelum-versi-….db` dibuat tepat sebelum database diperbarui ke versi baru, misalnya versi 2 untuk status project dan versi 3 untuk priority. File ini tidak ikut terhapus.
 
 ### Memulihkan backup
 

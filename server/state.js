@@ -25,7 +25,7 @@ export function readState(db) {
     okrs: all('SELECT id, code, name, semester_id AS semesterId FROM okrs').sort((a, b) => byNumber.compare(a.code, b.code)),
     items: bool(all(`
       SELECT id, type_id AS typeId, okr_id AS okrId, title, engineer_id AS engineerId, description, start, planned_end AS plannedEnd,
-        current_end AS currentEnd, estimate, done_on AS doneOn, done_reported AS doneReported, phab_task AS phabTask
+        current_end AS currentEnd, estimate, done_on AS doneOn, done_reported AS doneReported, phab_task AS phabTask, priority
       FROM items ORDER BY start, id`), 'doneReported').map((i) => ({ ...i, steps: steps(i.id), history: history(i.id), holds: holds(i.id) })),
     meetings: bool(all('SELECT id, engineer_id AS engineerId, date, note, closed FROM meetings ORDER BY date, id'), 'closed')
       .map((m) => ({ ...m, topics: topics(m.id) })),

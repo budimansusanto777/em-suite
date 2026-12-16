@@ -3,7 +3,7 @@ export function sampleState() {
   let stepId = 100;
   const steps = (...texts) => texts.map((t) => ({ id: stepId++, text: t.replace('+', ''), done: t.startsWith('+') }));
   const item = (o) => ({
-    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [], holds: [], ...o,
+    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, priority: o.okrId ? 'medium' : null, steps: [], history: [], holds: [], ...o,
   });
   return {
     engineers: [1, 2, 3].map((id) => ({ id, name: `Engineer ${'ABC'[id - 1]}`, active: true })),
@@ -65,7 +65,7 @@ export function leaveShifted() {
   });
   state.items.push({
     id: 20, typeId: 3, okrId: null, title: '', description: '', engineerId: 1, start: '2026-12-14', plannedEnd: '2026-12-15', currentEnd: '2026-12-15',
-    estimate: 2, doneOn: null, doneReported: false, phabTask: null, steps: [], history: [], holds: [],
+    estimate: 2, doneOn: null, doneReported: false, phabTask: null, priority: null, steps: [], history: [], holds: [],
   });
   return state;
 }

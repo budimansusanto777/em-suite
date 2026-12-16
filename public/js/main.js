@@ -206,6 +206,7 @@ function syncStatus(form) {
 function syncType() {
   const form = $('#type').form, type = byId(state.types, Number($('#type').value));
   $('#okrF').hidden = form.elements.okrId.disabled = !type.builtin;
+  $('#priorityF').hidden = form.elements.priority.disabled = !type.builtin;
   $('#push').hidden = form.elements.pushItemId.disabled = form.elements.pushDays.disabled = type.builtin;
   $('#body').hidden = type.away;
   $('#titleL').textContent = type.away ? 'Keterangan (opsional)' : type.builtin ? 'Nama project' : 'Nama pekerjaan';
@@ -257,7 +258,7 @@ const readRows = (form, read) => [...form.querySelectorAll('.types')].map((row) 
 /** Per form: the command to send, as `[name, args]`. */
 const submits = {
   item: (v) => ['addItem', {
-    typeId: Number(v.typeId), okrId: idOrNull(v.okrId), title: v.title, engineerId: Number(v.engineerId), description: v.description,
+    typeId: Number(v.typeId), okrId: idOrNull(v.okrId), priority: v.priority, title: v.title, engineerId: Number(v.engineerId), description: v.description,
     steps: lines(v.steps), start: v.start, end: v.end, push: v.pushItemId ? { itemId: Number(v.pushItemId), days: Number(v.pushDays) } : null,
   }],
   edit: (v, id) => {

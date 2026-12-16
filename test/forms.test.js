@@ -108,3 +108,13 @@ test('daftar semester, jenis, dan engineer', () => {
   assert.match(forms.engineerForm(s, TODAY), /value="Engineer A"/);
   assert.match(forms.engineerForm(emptyState(), TODAY), /data-field="meetingDate"/);
 });
+
+test('priority ada di form dan detail project, tidak di jadwal lain', () => {
+  const s = sampleState();
+  find(s, 1).priority = 'high';
+  assert.match(forms.itemForm(s, { okrId: 5, start: TODAY, end: TODAY }), /<option value="medium" selected>Medium/);
+  assert.match(forms.editItemForm(s, find(s, 1)), /<option value="high" selected>High/);
+  assert.equal(input(forms.editItemForm(s, find(s, 2)), 'priority'), '');
+  assert.match(forms.itemDetail(s, find(s, 1), TODAY), /Priority: High/);
+  assert.doesNotMatch(forms.itemDetail(s, find(s, 2), TODAY), /Priority/);
+});

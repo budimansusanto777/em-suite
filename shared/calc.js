@@ -9,6 +9,15 @@ export const CONDITIONS = ['Meleset', 'Tertinggal', 'Belum ada checklist', 'Sesu
 /** In the order the Dashboard shows them. */
 export const STATUSES = ['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio'];
 
+/** Most important first. */
+export const PRIORITIES = { high: 'High', medium: 'Medium', low: 'Low' };
+
+/** Sorts by priority. Equal ones keep their order. */
+export function byPriority(items) {
+  const rank = (i) => Object.keys(PRIORITIES).indexOf(i.priority);
+  return items.toSorted((a, b) => rank(a) - rank(b));
+}
+
 const typeOf = (state, item) => state.types.find((t) => t.id === item.typeId);
 
 export const isAway = (state, item) => Boolean(typeOf(state, item)?.away);

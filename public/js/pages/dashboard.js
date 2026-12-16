@@ -1,4 +1,4 @@
-import { awayRanges, condition, isDeprio, okrProgress, openHold, progress, STATUSES, statusOf, usedPercent } from '../../../shared/calc.js';
+import { awayRanges, byPriority, condition, isDeprio, okrProgress, openHold, PRIORITIES, progress, STATUSES, statusOf, usedPercent } from '../../../shared/calc.js';
 import { byId, esc, fmt, itemLabel, meter, opts, projectsOf, statusClass, statusMark } from '../ui.js';
 
 const ALERTS = ['Tertinggal', 'Meleset'];
@@ -44,6 +44,7 @@ export function renderDashboard(state, view, today) {
   function row(i) {
     const value = progress(i), hold = openHold(i), running = !i.doneOn && !isDeprio(i) && i.start <= today;
     return `<tr><td><button class="link" data-act="detail" data-v="${i.id}">${esc(itemLabel(state, i))}</button></td>
+      <td>${PRIORITIES[i.priority]}</td>
       <td>${statusMark(status(i))}${hold ? `<small>${esc(hold.reason)}, sejak ${fmt(hold.from)}</small>` : ''}</td>
       <td>${value === null ? 'Belum ada checklist' : `${value}%${meter(value, running ? usedPercent(i, today, away(i)) : undefined)}`}</td>
       <td>${i.doneOn ? `Selesai ${fmt(i.doneOn)}` : fmt(i.currentEnd)}</td>
@@ -53,8 +54,8 @@ export function renderDashboard(state, view, today) {
   function group({ name, mine }) {
     const shown = mine.filter((i) => !view.filter || status(i) === view.filter || alert(i) === view.filter), { percent } = okrProgress(mine);
     if (!shown.length) return '';
-    return `<tbody><tr class="g"><th scope="rowgroup" colspan="2">${name}<small>${mine.length} project${view.filter ? `, ${shown.length} ditampilkan` : ''}</small></th>
-      <td>${percent === null ? '' : `<b>${percent}%</b>${meter(percent)}`}</td><td></td><td></td></tr>${shown.map(row).join('')}</tbody>`;
+    return `<tbody><tr class="g"><th scope="rowgroup" colspan="3">${name}<small>${mine.length} project${view.filter ? `, ${shown.length} ditampilkan` : ''}</small></th>
+      <td>${percent === null ? '' : `<b>${percent}%</b>${meter(percent)}`}</td><td></td><td></td></tr>${byPriority(shown).map(row).join('')}</tbody>`;
   }
 
   const all = okrProgress(projects), free = engineerId ? 0 : okrs.filter((o) => !projectsOf(state, o).length).length;
@@ -79,7 +80,7 @@ export function renderDashboard(state, view, today) {
       <section class="perhead"><h2>Project per engineer</h2><ul>${groups.map(bar).join('')}</ul></section></div>
     <div class="attention"><span class="muted">Perlu perhatian:</span>${ALERTS.map((a) => toggle(a)).join('')}${view.filter ? '<button class="link" data-act="dashFilter">Tampilkan semua</button>' : ''}</div>` : ''}
     ${notes ? `<p class="muted footnote">${notes}</p>` : ''}
-    ${tables ? `<div class="report" tabindex="0" role="region" aria-label="Project per engineer"><table><thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Target</th><th>Kondisi</th></tr></thead>${tables}</table></div>
+    ${tables ? `<div class="report" tabindex="0" role="region" aria-label="Project per engineer"><table><thead><tr><th>Project</th><th>Priority</th><th>Status</th><th>Progress</th><th>Target</th><th>Kondisi</th></tr></thead>${tables}</table></div>
       <p class="muted footnote">Garis tegak menandai waktu terpakai. Tertinggal berarti waktu terpakai jauh di atas progress. Meleset berarti targetnya lewat atau sudah mundur dari rencana awal.</p>`
     : `<p class="muted footnote">${projects.length ? 'Tidak ada project dengan pilihan ini.' : 'Tambah project dari halaman OKR.'}</p>`}</div>`;
 }

@@ -239,3 +239,21 @@ test('OKR dan jenis yang dipakai jadwal tidak bisa dihapus', () => {
   fails(() => saveTypes(db, { list: types.filter((t) => t.name !== 'Adhoc') }));
   fails(() => saveTypes(db, { list: types.map((t) => (t.name === 'Adhoc' ? { ...t, away: true } : t)) }), 'away');
 });
+
+test('priority project: bawaannya Medium, bisa diubah, dan diperiksa', () => {
+  const p = project(DEC);
+  assert.equal(get(p).priority, 'medium');
+  assert.equal(get(project({ ...DEC, priority: 'high' })).priority, 'high');
+  fails(() => project({ ...DEC, priority: 'urgent' }), 'priority');
+  finishItem(db, { id: p, doneOn: '2026-12-18' }, TODAY);
+  edit(p, { priority: 'low' });
+  assert.equal(get(p).priority, 'low');
+  fails(() => edit(p, { priority: '' }), 'priority');
+  edit(p, { priority: undefined }); // A tab opened before the upgrade does not send it.
+  assert.equal(get(p).priority, 'low');
+});
+
+test('jadwal selain project tidak menyimpan priority', () => {
+  assert.equal(get(addItem(db, adhoc({ ...DEC, priority: 'high' }))).priority, null);
+  assert.equal(get(addItem(db, leave({ ...DEC, priority: 'high' }))).priority, null);
+});

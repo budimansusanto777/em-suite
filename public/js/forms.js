@@ -1,4 +1,4 @@
-import { isAway, isDeprio, itemLabel, openHold, statusOf, workdays } from '../../shared/calc.js';
+import { isAway, isDeprio, itemLabel, openHold, PRIORITIES, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
 import { byId, esc, fmt, okrName, opts, progressLine, projectsOf, statusLine, statusText, stepCount, stepList } from './ui.js';
 
@@ -12,6 +12,8 @@ const lines = (item) => item?.steps.map((s) => s.text).join('\n') ?? '';
 
 const okrField = (state, selected) => `<label class="f" id="okrF">OKR<select name="okrId" required>${opts(state.okrs
   .map((o) => [o.id, okrName(o) + (projectsOf(state, o).length ? '' : ' (belum dijadwalkan)')]), selected)}</select></label>`;
+
+const priorityField = (selected = 'medium') => `<label class="f" id="priorityF">Priority<select name="priority" required>${opts(Object.entries(PRIORITIES), selected)}</select></label>`;
 
 const engineerField = (state, selected) => `<label class="f">Engineer<select name="engineerId" required>${opts(state.engineers
   .filter((e) => e.active || e.id === selected).map((e) => [e.id, e.name]), selected)}</select></label>`;
@@ -27,6 +29,7 @@ export function itemForm(state, { okrId, engineerId, start, end }) {
     <label class="f">Jenis<select name="typeId" id="type">${opts(types.map((t) => [t.id, t.name]), type?.id)}</select></label>
     ${okrField(state, okrId)}
     <label class="f"><span id="titleL">Nama pekerjaan</span><input name="title" required></label>
+    ${priorityField()}
     ${engineerField(state, engineerId)}
     ${bodyFields()}
     <div class="two"><label class="f">Mulai<input type="date" name="start" value="${esc(start)}" required></label>
@@ -40,7 +43,7 @@ export function editItemForm(state, item) {
   const off = locked ? ' disabled' : '';
   return form('edit', item.id, `${title(away ? 'Ubah jadwal' : 'Ubah pekerjaan')}
     <label class="f">${away ? 'Keterangan (opsional)' : 'Nama pekerjaan'}<input name="title" value="${esc(item.title)}"${away ? '' : ' required'}></label>
-    ${item.okrId ? okrField(state, item.okrId) : ''}
+    ${item.okrId ? okrField(state, item.okrId) + priorityField(item.priority) : ''}
     ${engineerField(state, item.engineerId)}
     ${away ? '' : bodyFields(item)}
     <div class="two"><label class="f">Mulai<input type="date" name="start" value="${item.start}" required${off}></label>
@@ -62,7 +65,7 @@ export function itemDetail(state, item, today) {
   const actions = item.doneOn
     ? button('finishItem', 'Ubah tanggal selesai') + button('reopen', 'Buka lagi')
     : button('finishItem', 'Tandai selesai') + (planned ? button('target', 'Ubah target', true) : '');
-  return `${head}${okr ? `<p>Bagian dari ${esc(okrName(okr))}</p>` : ''}
+  return `${head}${okr ? `<p>Bagian dari ${esc(okrName(okr))}</p><p>Priority: ${PRIORITIES[item.priority]}</p>` : ''}
     ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}
     <p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'Belum ada task Phabricator'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Ubah nomor task' : 'Isi nomor task'}</button>`}</p>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}

@@ -1,4 +1,4 @@
-import { awayRanges, estimateFor } from '../shared/calc.js';
+import { awayRanges, estimateFor, PRIORITIES } from '../shared/calc.js';
 import { addDays, addWeekdays, weekdaysAfter } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
 import { date, existing, text } from './input.js';
@@ -38,14 +38,16 @@ function range(start, end, endField) {
   if (end < start) throw new InputError('Target selesai harus setelah tanggal mulai.', endField);
 }
 
-/** Title, description, OKR and steps, checked against what this type needs. */
-function content(db, type, { title, description, okrId, steps }) {
+/** Title, description, OKR, priority and steps, checked against what this type needs. */
+function content(db, type, { title, description, okrId, priority = 'medium', steps }) {
   if (type.builtin && !okrId) throw new InputError('Pilih OKR untuk project ini.', 'okrId');
   if (type.builtin) existing(db, 'okrs', okrId);
+  if (type.builtin && !Object.hasOwn(PRIORITIES, priority)) throw new InputError('Pilih priority.', 'priority');
   return {
     title: type.away ? String(title ?? '').trim() : text(title, 'title', 'Nama wajib diisi.'),
     description: type.away ? '' : String(description ?? '').trim(),
     okrId: type.builtin ? okrId : null,
+    priority: type.builtin ? priority : null,
     steps: type.away ? [] : (steps ?? []).map((s) => String(s).trim()).filter(Boolean),
   };
 }
@@ -88,9 +90,9 @@ export function addItem(db, args) {
     range(start, end, 'end');
     const c = content(db, type, args);
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO items (type_id, okr_id, title, engineer_id, description, start, planned_end, current_end, estimate)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(typeId, c.okrId, c.title, engineerId, c.description, start, end, end, estimate(db, engineerId, start, end));
+      INSERT INTO items (type_id, okr_id, title, engineer_id, description, start, planned_end, current_end, estimate, priority)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(typeId, c.okrId, c.title, engineerId, c.description, start, end, end, estimate(db, engineerId, start, end), c.priority);
     const id = Number(lastInsertRowid);
     replaceSteps(db, id, c.steps);
     if (args.push) push(db, existing(db, 'items', id), args.push);
@@ -103,7 +105,7 @@ export function updateItem(db, args) {
     const { id, engineerId, start, plannedEnd } = args;
     const old = existing(db, 'items', id);
     existing(db, 'engineers', engineerId);
-    const c = content(db, typeOf(db, old), args);
+    const c = content(db, typeOf(db, old), { ...args, priority: args.priority ?? old.priority ?? undefined });
     const moved = start !== old.start ? 'start' : plannedEnd !== old.planned_end ? 'plannedEnd' : null;
     if (moved) {
       range(start, plannedEnd, 'plannedEnd');
@@ -117,7 +119,7 @@ export function updateItem(db, args) {
       db.prepare('UPDATE items SET engineer_id = ?, estimate = ? WHERE id = ?')
         .run(engineerId, estimate(db, engineerId, start, plannedEnd), id);
     }
-    db.prepare('UPDATE items SET title = ?, description = ?, okr_id = ? WHERE id = ?').run(c.title, c.description, c.okrId, id);
+    db.prepare('UPDATE items SET title = ?, description = ?, okr_id = ?, priority = ? WHERE id = ?').run(c.title, c.description, c.okrId, c.priority, id);
     replaceSteps(db, id, c.steps);
   });
 }

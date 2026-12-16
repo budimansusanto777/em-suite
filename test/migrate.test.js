@@ -28,10 +28,10 @@ test('database lama disalin dulu, lalu ditambah tanpa mengubah isinya', () => {
   assert.deepEqual([item.title, item.currentEnd, item.holds, item.history[0].causeHold], ['P', '2026-12-21', [], 0]);
   assert.equal(readState(db).meetings[0].topics[0].status, null);
   db.close();
-  assert.equal(version(path), 2);
+  assert.equal(version(path), 3);
   const copies = readdirSync(join(dir, 'backups'));
   assert.equal(copies.length, 1);
-  assert.match(copies[0], /^sebelum-versi-2-\d{8}-\d{9}\.db$/);
+  assert.match(copies[0], /^sebelum-versi-3-\d{8}-\d{9}\.db$/);
   assert.equal(version(join(dir, 'backups', copies[0])), 1);
   openDb(path).close();
   assert.deepEqual(readdirSync(join(dir, 'backups')), copies);
@@ -49,7 +49,7 @@ test('upgrade yang gagal tidak meninggalkan data setengah jadi', () => {
   after.exec('DROP TABLE one_open_hold');
   after.close();
   openDb(path).close();
-  assert.equal(version(path), 2);
+  assert.equal(version(path), 3);
 });
 
 test('database baru tidak perlu salinan, dan versi yang lebih baru ditolak', () => {
@@ -67,4 +67,16 @@ test('file versi 1 yang dipulihkan disalin lagi, tanpa menimpa salinan pertama',
   version1();
   openDb(path).close();
   assert.equal(readdirSync(join(dir, 'backups')).length, 2);
+});
+
+test('project dari versi 2 menjadi Medium, jadwal lain tetap tanpa priority', () => {
+  version1();
+  const old = openDb(path);
+  old.exec(`INSERT INTO items (type_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (2, 'Hotfix', 1, '2026-12-08', '2026-12-08', '2026-12-08', 1);
+    ALTER TABLE items DROP COLUMN priority; PRAGMA user_version = 2;`);
+  old.close();
+  const db = openDb(path);
+  assert.deepEqual(readState(db).items.map((i) => [i.title, i.priority]), [['P', 'medium'], ['Hotfix', null]]);
+  db.close();
+  assert.equal(version(path), 3);
 });

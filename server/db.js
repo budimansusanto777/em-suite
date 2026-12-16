@@ -70,7 +70,14 @@ ALTER TABLE topics ADD COLUMN status TEXT;
 PRAGMA user_version = 2;
 `;
 
-const UPGRADES = [SCHEMA, HOLDS];
+/** Only projects have a priority. */
+const PRIORITY = `
+ALTER TABLE items ADD COLUMN priority TEXT;
+UPDATE items SET priority = 'medium' WHERE okr_id IS NOT NULL;
+PRAGMA user_version = 3;
+`;
+
+const UPGRADES = [SCHEMA, HOLDS, PRIORITY];
 
 /** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {

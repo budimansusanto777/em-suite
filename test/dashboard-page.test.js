@@ -79,3 +79,12 @@ test('batang menyebut apakah saringannya aktif', () => {
   assert.match(html, /id="bar-1-1"[^>]*aria-pressed="true"/);
   assert.doesNotMatch(html, /id="bar-\d+-3"[^>]*aria-pressed="true"/);
 });
+
+test('project tiap engineer urut menurut priority', () => {
+  const state = sampleState();
+  assert.deepEqual(rows(render(state, { engineerId: 1 })), [1, 3]);
+  state.items.find((i) => i.id === 3).priority = 'high';
+  const html = render(state, { engineerId: 1 });
+  assert.deepEqual(rows(html), [3, 1]);
+  assert.match(html, /<td>High<\/td>.*<td>Medium<\/td>/s);
+});
