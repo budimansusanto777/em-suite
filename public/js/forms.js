@@ -1,7 +1,8 @@
 import { isAway, isDeprio, itemLabel, openHold, PRIORITIES, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
+import { ruler, spanOf, staticBar, track } from './axis.js';
 import {
-  allFollowUps, byId, esc, fmt, followPeople, followRow, okrName, opts, progressLine, projectsOf, resultText, statusLine, statusText, stepCount, stepList,
+  allFollowUps, byId, dueText, esc, fmt, followCheck, followPeople, okrName, opts, progressLine, projectsOf, resultText, statusLine, statusText, stepCount, stepList,
 } from './ui.js';
 
 const title = (text) => `<h2 id="dlgT">${esc(text)}</h2>`;
@@ -61,7 +62,7 @@ const resultSection = (item) => `<h3>Hasil</h3>${item.result ? resultText(item) 
 
 function followUpList(state, item, today) {
   const list = allFollowUps(state).filter((f) => f.itemId === item.id);
-  return `<h3>Follow up</h3>${list.length ? `<ul class="list follow">${list.map((f) => followRow(state, f, today, { person: true })).join('')}</ul>` : '<p class="muted">Belum ada.</p>'}
+  return `<h3>Follow up</h3>${list.length ? `<ul class="list follow">${list.map((f) => `<li>${followCheck(state, f, { person: true })}<span>${dueText(f, today)}</span></li>`).join('')}</ul>` : '<p class="muted">Belum ada.</p>'}
     <button class="link" data-act="addFollow" data-v="${item.id}">Tambah follow up</button>`;
 }
 
@@ -72,12 +73,13 @@ export function itemDetail(state, item, today) {
   const close = '<button class="btn" data-act="close">Tutup</button>';
   if (away) return `${head}${error}<div class="end">${close}${button('deleteItem', 'Hapus')}${button('edit', 'Ubah', true)}</div>`;
 
+  const ax = spanOf([item], today), board = `<div class="board one"><div class="row ruler">${ruler(ax)}</div><div class="row">${track(ax, staticBar(state, item, ax))}</div></div>`;
   const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
   const actions = item.doneOn
     ? button('finishItem', 'Ubah tanggal selesai') + button('reopen', 'Buka lagi')
     : button('finishItem', 'Tandai selesai') + (planned ? button('target', 'Ubah target', true) : '');
   return `${head}${okr ? `<p>Bagian dari ${esc(okrName(okr))}</p><p>Priority: ${PRIORITIES[item.priority]}</p>` : ''}
-    ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}
+    ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${board}
     <p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'Belum ada task Phabricator'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Ubah nomor task' : 'Isi nomor task'}</button>`}</p>
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     ${item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}

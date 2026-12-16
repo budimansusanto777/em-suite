@@ -27,12 +27,25 @@ function element(props = {}) {
     addEventListener() {}, insertAdjacentHTML() {}, remove() {}, append() {}, focus() {}, reportValidity() {}, scrollIntoView() {}, ...props,
   };
 }
-const page = { '#app': element(), '#dlg': element(), '#notice': element(), '#nav': element(), '#noteStatus': element() };
+const page = { '#app': element(), '#dlg': element(), '#notice': element(), '#nav': element(), '#noteStatus': element(), '#theme': element() };
 globalThis.document = {
-  body: {}, activeElement: null, visibilityState: 'visible', querySelector: (s) => page[s] ?? null, createElement: () => element(), addEventListener: listen,
+  body: {}, documentElement: element(), activeElement: null, visibilityState: 'visible', querySelector: (s) => page[s] ?? null, createElement: () => element(), addEventListener: listen,
 };
 globalThis.addEventListener = (type, fn) => listen(`window ${type}`, fn);
 globalThis.scrollTo = () => {};
+let hash = '';
+globalThis.location = {
+  get hash() { return hash; },
+  set hash(to) {
+    if (hash === `#${to}`) return;
+    hash = `#${to}`;
+    setTimeout(() => listeners['window hashchange'].forEach((fn) => fn()));
+  },
+};
+const saved = new Map();
+globalThis.localStorage = { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) };
+/** What a click on a menu link does. */
+const visit = (id) => { location.hash = id; return settle(); };
 globalThis.FormData = class { constructor(form) { return new Map(Object.entries(form.values)); } };
 
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 60); });
@@ -53,6 +66,26 @@ const otherTab = (name, args) => fetch('/api/command', { method: 'POST', headers
 await import('../public/js/main.js');
 await settle();
 
+test('menu berisi tautan, dan halaman mengikuti alamatnya', async () => {
+  const menu = page['#nav'];
+  assert.match(menu.innerHTML, /<a href="#timeline" aria-current="page">Timeline<\/a>/);
+  await visit('okr');
+  assert.match(html(), /<h1>Belum ada OKR<\/h1>/);
+  assert.match(menu.innerHTML, /<a href="#okr" aria-current="page">/);
+  assert.doesNotMatch(menu.innerHTML, /<a href="#timeline" aria-current/);
+  await visit('tidak-ada');
+  assert.match(html(), /Belum ada pekerjaan terjadwal/);
+});
+
+test('tema berganti dan diingat', async () => {
+  const root = document.documentElement;
+  assert.equal(page['#theme'].textContent, 'Mode gelap');
+  await click('theme');
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['dark', 'dark', 'Mode terang']);
+  await click('theme');
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['light', 'light', 'Mode gelap']);
+});
+
 test('mengubah satu kolom menghapus galat di kolom lain pada form yang sama', async () => {
   const reason = element({ name: 'reason' }), cause = element({ name: 'causeItemId' });
   const form = element({ dataset: { form: 'target', id: '1' }, values: { to: '2026-12-22', reason: '', causeItemId: '' }, elements: [cause, reason] });
@@ -64,7 +97,7 @@ test('mengubah satu kolom menghapus galat di kolom lain pada form yang sama', as
 
 test('laporan mengikuti hari ini selama rentangnya belum dipilih', async () => {
   const range = () => [...html().matchAll(/name="(?:from|to)" value="(.*?)"/g)].map((m) => m[1]);
-  await click('page', 'report');
+  await visit('report');
   assert.deepEqual(range(), ['2026-12-02', '2026-12-15']);
   mock.timers.setTime(new Date(2026, 11, 18, 9).getTime());
   await fire('window focus');
@@ -115,15 +148,15 @@ test('klik ganda hanya menutup satu pertemuan', async () => {
 test('follow up yang dicentang tetap terlihat sampai halaman diganti', async () => {
   await otherTab('saveFollowUp', { text: 'Tanya scope', person: 'PM', due: '', itemId: null });
   await fire('visibilitychange');
-  await click('page', 'follow');
+  await visit('follow');
   assert.match(html(), /Tanya scope/);
   const box = element({ dataset: { act: 'tickFollow', v: 'f1' }, checked: true });
   box.ancestors['[data-act]'] = box;
   await fire('click', { target: box, detail: 1 });
   assert.equal(readState(db).followUps[0].doneOn, '2026-12-15');
   assert.match(html(), /data-v="f1" checked/);
-  await click('page', 'okr');
-  await click('page', 'follow');
+  await visit('okr');
+  await visit('follow');
   assert.doesNotMatch(html(), /Tanya scope/);
   await click('followStatus', 'done');
   assert.match(html(), /Tanya scope/);

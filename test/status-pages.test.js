@@ -15,7 +15,7 @@ function held(id, kind, reason) {
   return { state, item };
 }
 const heading = (html) => html.match(/<h1>(.*?)<\/h1>/)[1];
-const bar = (html, id) => html.match(new RegExp(`<button class="item[^>]*data-v="${id}".*?</button>`, 's'))?.[0] ?? '';
+const bar = (html, id) => html.match(new RegExp(`<button class="bar[^>]*data-v="${id}".*?</button>`, 's'))?.[0] ?? '';
 
 test('detail menampilkan status, alasan, dan tombolnya', () => {
   const { state, item } = held(1, 'blocked', 'Tunggu <vendor>');
@@ -60,18 +60,19 @@ test('mundur karena deprio disebut sendiri', () => {
   item.history = [{ id: 9, from: '2026-12-18', to: '2026-12-23', reason: 'Deprio: x', causeItemId: null, causeAway: false, causeHold: 3, cancelled: false }];
   assert.match(statusText(state, item, TODAY), /Mundur 3 hari kerja karena deprio/);
   assert.doesNotMatch(statusText(state, item, TODAY), /class="late"/);
-  assert.match(bar(renderTimeline(state, { semesterId: null }, '2026-12-18'), 10), /f-leave/);
+  assert.match(bar(renderTimeline(state, { semesterId: null }, '2026-12-18'), 10), /class="leave"/);
 });
 
 test('timeline tidak menghitung deprio', () => {
   const { state } = held(1, 'deprio');
   const html = renderTimeline(state, { semesterId: null }, TODAY);
-  assert.match(heading(html), /^1 pekerjaan meleset\./);
-  assert.match(bar(html, 1), /class="item paused"/);
+  assert.match(heading(html), /^1 pekerjaan meleset,/);
+  assert.match(bar(html, 1), /class="rest"/);
   assert.match(bar(html, 1), /\(deprio\)/);
-  assert.doesNotMatch(bar(html, 1), /f-late/);
+  assert.doesNotMatch(bar(html, 1), /class="over"/);
+  assert.equal(html.match(/Kosong minggu depan/g).length, 1);
   hold(state.items.find((i) => i.id === 3), 'deprio');
-  assert.match(heading(renderTimeline(state, { semesterId: null }, TODAY)), /Engineer A, Engineer C kosong minggu depan/);
+  assert.equal(renderTimeline(state, { semesterId: null }, TODAY).match(/Kosong minggu depan/g).length, 2);
 });
 
 test('timeline menandai blocked', () => {
@@ -81,8 +82,8 @@ test('timeline menandai blocked', () => {
 
 test('halaman OKR memakai aturan deprio', () => {
   const { state } = held(1, 'deprio');
-  const group = renderOkr(state, { semesterId: 1 }, TODAY).split('<tbody>').find((part) => part.includes('OKR-1 '));
-  const [head] = group.split('</tr>');
+  const group = renderOkr(state, { semesterId: 1 }, TODAY).split('<section>').find((part) => part.includes('OKR-1 '));
+  const [head] = group.split('<div class="row project');
   assert.match(head, /33%/);
   assert.match(head, /Sesuai/);
   assert.match(group, />Deprio</);
@@ -110,8 +111,8 @@ test('pekerjaan deprio yang targetnya lama lewat tetap tampil di timeline', () =
   const { state, item } = held(1, 'deprio');
   Object.assign(item, { start: '2026-09-01', plannedEnd: '2026-09-18', currentEnd: '2026-09-18', history: [] });
   const html = bar(renderTimeline(state, { semesterId: null }, TODAY), 1);
-  assert.match(html, /class="item paused"/);
-  assert.doesNotMatch(html, /f-late/);
+  assert.match(html, /class="rest"/);
+  assert.doesNotMatch(html, /class="over"/);
 });
 
 test('cuti di dalam masa deprio tidak disebut memotong waktu', () => {

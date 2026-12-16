@@ -14,9 +14,26 @@ const groups = (html) => html.split('<section>').slice(1).map((part) => [part.ma
 test('follow up dikelompokkan menurut tenggat', () => {
   const s = withFollowUps(follow(1), follow(2, { due: '2026-12-21' }), follow(3, { due: '2026-12-20' }), follow(4, { due: TODAY }), follow(5, { due: '2026-12-11' }), follow(6, { due: '2026-12-10' }));
   const html = renderFollow(s, view(), TODAY);
-  assert.equal(heading(html), '2 follow up lewat tenggat. 1 untuk hari ini.');
+  assert.equal(heading(html), '2 follow up lewat tenggat, 1 untuk hari ini');
   assert.deepEqual(groups(html), [['Lewat tenggat', 'Hal 6', 'Hal 5'], ['Hari ini', 'Hal 4'], ['Minggu ini', 'Hal 3'], ['Nanti', 'Hal 2'], ['Tanpa tenggat', 'Hal 1']]);
   assert.match(html, /Lewat 2 hari kerja/);
+});
+
+test('tenggat ditandai di penggaris, dan keterlambatan ditarik sampai hari ini', () => {
+  const draw = (due, o) => renderFollow(withFollowUps(follow(1, { due, ...o })), view({ status: o?.doneOn ? 'done' : 'open' }), TODAY);
+  const at = (n) => `${(n + 0.5) / 35 * 100}%`; // The ruler starts on 30 November.
+  assert.match(draw('2026-12-11'), new RegExp(`class="lag" style="left:${at(11)};width:${4 / 35 * 100}%"></i><i class="due late" style="left:${at(11)}"`));
+  assert.match(draw(TODAY), /class="due now"/);
+  assert.doesNotMatch(draw('2026-12-18'), /class="lag"/);
+  assert.match(draw('2026-12-11', { doneOn: TODAY }), /class="due done"/);
+  assert.doesNotMatch(draw('2026-12-11', { doneOn: TODAY }), /class="lag"/);
+});
+
+test('tenggat di luar penggaris tidak ditandai di tanggal yang salah', () => {
+  const draw = (due) => renderFollow(withFollowUps(follow(1, { due })), view(), TODAY);
+  assert.doesNotMatch(draw('2027-03-01'), /class="due /);
+  assert.doesNotMatch(draw('2026-10-01'), /class="due /);
+  assert.match(draw('2026-10-01'), /class="lag" style="left:0%/);
 });
 
 test('tenggat Jumat di hari Sabtu tidak disebut lewat 0 hari', () => {
@@ -27,7 +44,7 @@ test('tenggat Jumat di hari Sabtu tidak disebut lewat 0 hari', () => {
 
 test('action item ikut tampil dengan asalnya, dan terkunci setelah 1 on 1 ditutup', () => {
   const open = renderFollow(sampleState(), view(), TODAY);
-  assert.equal(heading(open), '3 follow up terbuka, tidak ada yang lewat tenggat.');
+  assert.equal(heading(open), '3 follow up terbuka, tidak ada yang lewat tenggat');
   assert.match(open, /Tulis langkah rilis approval<small>Untuk Engineer A\. Dari 1 on 1 1 Des</);
   const done = renderFollow(sampleState(), view({ status: 'done' }), TODAY);
   assert.deepEqual(groups(done), [['Sudah selesai', 'Minta akses staging']]);
@@ -57,7 +74,7 @@ test('yang baru dicentang tetap terlihat di tempatnya', () => {
 
 test('halaman kosong', () => {
   const html = renderFollow(emptyState(), view(), TODAY);
-  assert.equal(heading(html), 'Tidak ada follow up terbuka.');
+  assert.equal(heading(html), 'Tidak ada follow up terbuka');
   assert.match(html, /data-act="addFollow"/);
   assert.match(renderFollow(emptyState(), view({ status: 'done' }), TODAY), /Belum ada yang selesai/);
 });

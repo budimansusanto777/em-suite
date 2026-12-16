@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup papan jadwal EM-Suite</title>
+<link rel="icon" href="data:,">
+<style>
+/* Direction and reasons: DESIGN.md. Sizes 13, 15, 18, 26. Spacing in steps of 4. */
+:root {
+  color-scheme: light;
+  --bg: #e9eeec; --surface: #fbfcfb; --band: #dbe4e0; --ink: #16211d; --muted: #4d5b55; --line: rgb(22 33 29 / .14); --edge: #6c7a74;
+  --okr: #0f5c4d; --okr-hover: #0a4439; --on: #fff; --done: #b9d3ca; --late: #b02f14; --adhoc: #e0ab45; --adhoc-edge: #8a5f0c;
+  --head: #16211d; --head-ink: #fff; --head-muted: #c4d0cb; --shadow: 0 8px 24px rgb(22 33 29 / .2);
+}
+[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #111916; --surface: #19231f; --band: #26332e; --ink: #e8efec; --muted: #a9b8b1; --line: rgb(232 239 236 / .14); --edge: #82948c;
+  --okr: #5cbaa3; --okr-hover: #7accb8; --on: #0d1714; --done: #2b4f46; --late: #ff8d70; --adhoc: #c48f2e; --adhoc-edge: #e9bd68;
+  --head: #0a100e; --shadow: 0 8px 24px rgb(0 0 0 / .5);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Avenir Next", Avenir, "Segoe UI", sans-serif; }
+button, input, select, textarea { font: inherit; color: inherit; }
+a, button, select, summary, input[type=checkbox], label.check { cursor: pointer; }
+:disabled { cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+header :focus-visible { outline-color: #fff; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 18px; line-height: 1.35; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+b, th { font-weight: 600; }
+small, .small { font-size: 13px; }
+.muted { color: var(--muted); }
+.late { color: var(--late); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+.hide { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; padding: 8px 32px; background: var(--head); color: var(--head-ink); }
+header strong { font-size: 18px; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; flex: 1; }
+nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--head-muted); text-decoration: none; white-space: nowrap; }
+nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+nav a:active { background: rgb(255 255 255 / .12); }
+nav a[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
+header button { min-height: 44px; padding: 0 12px; border: 1px solid #82948c; border-radius: 4px; background: none; color: #fff; }
+header button:hover { background: rgb(255 255 255 / .1); }
+header button:active { background: rgb(255 255 255 / .2); }
+main { max-width: 1440px; margin: 0 auto; padding: 32px; }
+footer { max-width: 1440px; margin: 0 auto; padding: 16px 32px 48px; color: var(--muted); font-size: 13px; }
+footer > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px 32px; margin-bottom: 24px; }
+.tools { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.f { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+.f > * { font-size: 15px; font-weight: 400; }
+.btn, select, input:not([type=checkbox]), textarea { min-height: 44px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 4px; background: var(--surface); }
+.btn { padding: 8px 16px; }
+.btn:hover { background: var(--band); }
+.btn:active { border-color: var(--ink); background: var(--bg); }
+.btn.main { border-color: var(--okr); background: var(--okr); color: var(--on); font-weight: 600; }
+.btn.main:hover, .btn.main:active { border-color: var(--okr-hover); background: var(--okr-hover); }
+.btn[aria-pressed=true] { border-color: var(--ink); box-shadow: inset 0 -3px 0 var(--ink); font-weight: 600; }
+.group { display: flex; flex-wrap: wrap; }
+.group .btn { border-radius: 0; margin-left: -1px; }
+.group .btn:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.group .btn:last-child { border-radius: 0 4px 4px 0; }
+.group .btn[aria-pressed=true] { position: relative; }
+.link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; }
+.link:hover { color: var(--okr); text-decoration-color: currentColor; }
+.link:active { color: var(--muted); }
+.name { font-weight: 600; text-decoration-color: transparent; }
+.menu { position: relative; }
+.menu summary { display: flex; align-items: center; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu ul { position: absolute; right: 0; z-index: 9; width: 200px; margin-top: 4px; padding: 4px; border: 1px solid var(--edge); border-radius: 4px; background: var(--surface); box-shadow: var(--shadow); }
+.menu .link { width: 100%; padding: 0 12px; text-decoration: none; }
+.menu .link:hover { background: var(--band); }
+
+/* Ruler and tracks. One grid per page, so the line for today runs through every row. */
+.board { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--edge); background: var(--surface); overflow-x: auto; }
+.row { display: grid; grid-template-columns: var(--cols); border-top: 1px solid var(--line); }
+.row:first-child { border-top: 0; }
+.row > * { min-width: 0; padding: 8px 16px; }
+.row > .track { padding: 0; }
+.ruler { background: var(--band); font-size: 13px; color: var(--muted); }
+.ruler > * { display: flex; align-items: center; }
+.ruler .track { min-height: 40px; background: none; border-left: 1px solid transparent; overflow: visible; }
+.track { position: relative; min-height: 60px; overflow: hidden; border-left: 1px solid var(--line); background: linear-gradient(90deg, transparent 71.43%, rgb(108 122 116 / .12) 71.43%) 0 0 / calc(100% / var(--w)) 100%; }
+.tick { position: absolute; bottom: 8px; padding-left: 8px; white-space: nowrap; }
+.tick::before { content: ""; position: absolute; left: 0; bottom: -8px; height: 12px; width: 1px; background: var(--edge); }
+.flag { position: absolute; bottom: 8px; z-index: 2; padding: 0 8px; background: var(--ink); color: var(--surface); line-height: 24px; white-space: nowrap; transform: translateX(-50%); }
+.flag::after { content: ""; position: absolute; left: calc(50% - 1px); top: 100%; width: 2px; height: 8px; background: var(--ink); }
+.today { position: absolute; top: 0; bottom: 0; z-index: 2; width: 2px; margin-left: -1px; background: var(--ink); box-shadow: 0 0 0 1px var(--surface); pointer-events: none; }
+.oh { background: var(--band); }
+.oh .track, .gh .track { background: none; }
+.oh > :first-child { padding-bottom: 0; }
+
+.bar { position: absolute; padding: 0; border: 0; background: none; text-align: left; }
+button.bar { min-height: 44px; }
+button.bar::after { content: ""; position: absolute; inset: 0; min-width: 44px; }
+.text { position: relative; z-index: 3; display: block; width: max-content; padding-right: 4px; background: var(--surface); font-size: 13px; line-height: 20px; white-space: nowrap; }
+button.bar:hover .text { text-decoration: underline; }
+.body { position: relative; display: block; height: 20px; }
+button.bar .body { margin-top: 2px; }
+.body i { position: absolute; top: 0; bottom: 0; border: 1px solid var(--okr); }
+.plan { left: 0; background: var(--surface); }
+.fill { left: 0; background: var(--okr); }
+.is-done .plan { background: var(--done); }
+.is-adhoc .plan { border-color: var(--adhoc-edge); background: var(--adhoc); }
+.body .stop, .s-stop { border-color: var(--ink); background: repeating-linear-gradient(135deg, var(--ink) 0 2px, var(--surface) 2px 6px); }
+.body .over, .s-over { border-color: var(--late); background: repeating-linear-gradient(45deg, var(--late) 0 4px, var(--surface) 4px 8px); }
+.away { position: absolute; top: 0; bottom: 0; display: flex; align-items: end; justify-content: center; background: repeating-linear-gradient(90deg, var(--band) 0 4px, transparent 4px 8px); border: 1px solid var(--edge); border-width: 0 1px; font-size: 13px; }
+.away span { background: var(--surface); padding: 0 4px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.legend span, .st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.key { flex: none; width: 24px; height: 12px; border: 1px solid; }
+.s-done { border-color: var(--okr); background: var(--done); } .s-going { border-color: var(--okr); background: linear-gradient(90deg, var(--okr) 50%, var(--surface) 50%); } .s-wait { border-color: var(--okr); background: var(--surface); }
+.s-rest { border: 1px dashed var(--edge); background: var(--surface); } .s-adhoc { border-color: var(--adhoc-edge); background: var(--adhoc); }
+
+.time { --cols: 168px minmax(0, 1fr); }
+.time .inner { min-width: var(--min); }
+.time .who { position: sticky; left: 0; z-index: 4; background: inherit; }
+.time .row { background: var(--surface); }
+.time .ruler { background: var(--band); }
+.time .track[data-eng] { cursor: cell; }
+.okr { --cols: minmax(240px, 3fr) minmax(0, 6fr) 64px 160px; }
+.okr .state { text-align: right; }
+.okr .row > :not(.track) { display: flex; flex-direction: column; justify-content: center; }
+.okr .row > .num { align-items: flex-end; }
+.okr .state { align-items: flex-end; }
+.okr .old > :first-child, .okr .old .num { color: var(--muted); }
+.okr .old .name { font-weight: 400; }
+.acts { display: flex; flex-wrap: wrap; gap: 0 16px; }
+.okr .name { margin: -8px 0; }
+.okr .ruler > :first-child { align-items: flex-start; }
+.alert { --cols: minmax(280px, 5fr) minmax(0, 6fr) 112px; }
+.alert h2 .link { font-size: 18px; min-height: 44px; }
+.alert .row > :first-child { padding: 16px 24px 16px 16px; }
+.alert .row > :last-child { display: flex; align-items: center; justify-content: flex-end; }
+.alert .ruler > :first-child { padding: 8px 16px; }
+.stack { display: flex; gap: 4px; }
+.stack i { height: 32px; border-width: 1px; border-style: solid; }
+.stack.thin i { height: 16px; }
+.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 40px 64px; margin: 48px 0; }
+.split h2 { margin-bottom: 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.filters .btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; }
+.heads li { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: center; min-height: 28px; }
+
+.wide { overflow-x: auto; border-top: 2px solid var(--ink); border-bottom: 1px solid var(--edge); background: var(--surface); }
+table { width: 100%; min-width: 880px; border-collapse: collapse; }
+th, td { padding: 8px 16px; border-top: 1px solid var(--line); text-align: left; vertical-align: middle; }
+td { height: 52px; }
+thead th { border-top: 0; background: var(--band); font-size: 13px; font-weight: 400; color: var(--muted); }
+tbody th { background: var(--band); }
+.r { text-align: right; }
+
+.meet { display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 40px; }
+.people { display: grid; align-content: start; gap: 4px; }
+.people .btn { min-height: 56px; border-color: transparent; background: none; text-align: left; }
+.people .btn:hover { background: var(--band); }
+.people .btn[aria-pressed=true] { border-color: var(--ink); background: var(--surface); box-shadow: none; }
+.people small { display: block; font-weight: 400; color: var(--muted); }
+.task { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 48px; padding: 24px 0; border-bottom: 1px solid var(--line); }
+.check { display: flex; align-items: center; gap: 12px; min-height: 44px; }
+.check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--okr); }
+.check input:checked + span { color: var(--muted); text-decoration: line-through; }
+.add { display: flex; align-items: end; gap: 8px; max-width: 640px; margin-top: 12px; }
+.add .f { flex: 1; }
+.sec { margin-top: 40px; }
+
+.fu { --cols: minmax(280px, 5fr) minmax(0, 5fr) 168px 76px; }
+.fu .row > :nth-child(4) { display: flex; align-items: center; }
+.fu .row > :nth-child(3) { display: flex; flex-direction: column; justify-content: center; align-items: flex-end; text-align: right; }
+.fu h2 { grid-column: 1; font-size: 15px; }
+.fu .check small { display: block; }
+.fu .gh { background: var(--band); }
+.fu .gh .track { min-height: 40px; }
+.due { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; z-index: 1; border: 2px solid var(--ink); background: var(--surface); }
+.due.now { background: var(--ink); } .due.late { border-color: var(--late); background: var(--late); } .due.done { border-color: var(--edge); background: var(--done); }
+.lag { position: absolute; top: 50%; height: 8px; margin-top: -4px; border: 1px solid; }
+.blank { max-width: 560px; padding: 64px 0; }
+.blank p { margin: 12px 0 24px; }
+
+dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 1px solid var(--edge); border-radius: 4px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+dialog::backdrop { background: rgb(10 16 14 / .6); }
+dialog form, dialog .stackv { display: grid; gap: 16px; }
+dialog .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+dialog input:not([type=checkbox]), dialog select, dialog textarea { width: 100%; }
+.end { display: flex; justify-content: flex-end; gap: 8px; }
+
+@media (max-width: 860px) {
+  header, main, footer { padding-left: 16px; padding-right: 16px; }
+  header strong { flex: 1; } header nav { order: 3; flex-basis: 100%; }
+  nav a { padding: 0 8px; }
+  h1 { font-size: 22px; }
+  main { padding-top: 24px; }
+  .time { --cols: 112px minmax(0, 1fr); }
+  .time .who { padding: 8px; }
+  .okr, .alert, .fu { --cols: minmax(0, 1fr) auto; }
+  .okr .row > .track, .alert .row > .track, .fu .row > .track { grid-column: 1 / -1; grid-row: 2; border-left: 0; min-height: 40px; }
+  .okr .row > .num { display: none; }
+  .okr .ruler > :not(.track), .alert .ruler > :not(.track), .fu .ruler > :not(.track) { display: none; }
+  .okr .ruler .track, .alert .ruler .track, .fu .ruler .track { grid-row: 1; }
+  .alert .row > :first-child { padding: 12px 16px; }
+  .fu .row > :first-child { grid-column: 1 / -1; }
+  .fu .row > .track { grid-row: 2; }
+  .fu .row > :nth-child(3) { align-items: flex-start; text-align: left; grid-row: 3; } .fu .row > :nth-child(4) { grid-row: 3; }
+  .fu .gh > div:empty, .okr .oh .track, .fu .row:not(.ruler) .track:not(:has(.due)) { display: none; }
+  .split, .meet, .task { grid-template-columns: minmax(0, 1fr); }
+  .split { gap: 32px; margin: 32px 0; } .meet { gap: 24px; }
+  .people { grid-template-columns: 1fr 1fr; }
+  .tools { width: 100%; }
+}
+</style>
+</head>
+<body>
+<header><strong>EM-Suite</strong><nav aria-label="Halaman" id="nav"></nav><button id="theme" data-act="theme">Mode gelap</button></header>
+<main id="app" tabindex="-1" style="outline:0"></main>
+<footer><div><span>Mockup dengan data contoh, hari ini 17 Des 2026. Perubahan hilang saat halaman dimuat ulang</span>
+  <label>Lihat keadaan <select id="state"><option value="">Normal</option><option value="load">Memuat</option><option value="error">Gagal memuat</option><option value="empty">Belum ada data</option></select></label></div></footer>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<p id="say" class="hide" role="status"></p>
+<script>
+const T = '2026-12-17', DAY = 864e5;
+const PAGES = { timeline: 'Timeline', okr: 'OKR', dash: 'Dashboard', meet: '1 on 1', follow: 'Follow Up', report: 'Laporan' };
+const STATUS = { done: 'Selesai', going: 'Ongoing', stop: 'Blocked', wait: 'Belum mulai', rest: 'Deprio' };
+const SEM = [['Semester 2 2026', '2026-07-01', '2026-12-31'], ['Semester 1 2027', '2027-01-01', '2027-06-30']];
+const ENG = [['Engineer A', '2026-12-17'], ['Engineer B', '2026-12-18'], ['Engineer C', '2026-12-19'], ['Engineer D', '2026-12-20']].map(([name, date]) => ({ name, date }));
+const OKR = [['OKR-1', 'Approval lebih cepat', 0], ['OKR-2', 'Layanan lebih stabil', 0], ['OKR-3', 'Notifikasi jatuh tempo', 0], ['OKR-4', 'Rekonsiliasi otomatis', 1]].map(([code, name, sem]) => ({ code, name, sem }));
+const steps = (n) => ['Petakan alur', 'Bangun', 'Uji di staging', 'Rilis'].map((text, i) => ({ text, done: i < n }));
+const P = [
+  { okr: 0, name: 'Ubah alur approval', eng: 0, from: '2026-12-01', plan: '2026-12-11', done: '2026-12-11', steps: steps(4), pr: 'High', result: 'Pengajuan kecil tidak lagi lewat dua tahap' },
+  { okr: 0, name: 'Halaman approval', eng: 1, from: '2026-12-07', plan: '2026-12-22', to: '2026-12-25', steps: steps(2), moved: 'Tergeser Adhoc: Perbaiki laporan harian' },
+  { okr: 1, name: 'Pindah queue', eng: 0, from: '2026-12-14', plan: '2026-12-24', steps: steps(1), pr: 'High' },
+  { okr: 1, name: 'Alert database', eng: 2, from: '2026-12-03', plan: '2026-12-10', done: '2026-12-10', steps: steps(4) },
+  { okr: 2, name: 'Jadwal pengiriman', eng: 3, from: '2026-12-08', plan: '2026-12-18', steps: steps(1), since: '2026-12-15', reason: 'Menunggu vendor SMS' },
+  { okr: 2, name: 'Template pesan', eng: 2, from: '2026-12-14', plan: '2026-12-23', steps: steps(1) },
+  { okr: 2, name: 'Laporan pengiriman', eng: 3, from: '2026-12-21', plan: '2026-12-30', steps: steps(0), pr: 'Low' },
+  { kind: 'Adhoc', name: 'Perbaiki laporan harian', eng: 1, from: '2026-12-15', plan: '2026-12-17', steps: [] },
+  { kind: 'Cuti', name: '', eng: 2, from: '2026-12-24', plan: '2026-12-25', steps: [] },
+].map((p, id) => ({ pr: 'Normal', to: p.plan, ...p, id }));
+const F = [
+  { text: 'Tanya kepastian scope', to: 'PM', due: '2026-12-15', about: 'Halaman approval' },
+  { text: 'Minta akses monitoring', to: 'Tim Infra', due: T, about: 'Pindah queue' },
+  { text: 'Kirim rencana semester depan', to: 'Head of Engineering', due: '2026-12-18' },
+  { text: 'Pastikan jadwal rilis', to: 'Tim Infra', due: '2026-12-23', about: 'Pindah queue' },
+  { text: 'Tulis dokumen rollback', to: 'Engineer A', due: '', about: 'Dari 1 on 1 10 Des' },
+  { text: 'Konfirmasi siapa yang menyetujui alur baru', to: 'PM', due: '2026-12-03', about: 'Ubah alur approval', done: true },
+].map((f, id) => ({ done: false, about: '', ...f, id }));
+const V = { state: '', range: '8', okrSem: '0', dashSem: '0', dashEng: '', st: '', eng: 0, fst: 'open', fby: 'due', who: '', from: '2026-12-04', till: T, repEng: '', said: {}, just: new Set() };
+
+const $ = (s) => document.querySelector(s), dlg = $('#dlg');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const iso = (n) => new Date(n).toISOString().slice(0, 10), plus = (d, n) => iso(Date.parse(d) + n * DAY), diff = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY);
+const monday = (d) => plus(d, -((new Date(d).getUTCDay() + 6) % 7));
+const max = (a, b) => (a > b ? a : b), min = (a, b) => (a < b ? a : b);
+const show = new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }), month = new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' });
+const fmt = (d) => show.format(new Date(d));
+const work = (a, b) => { let n = 0; for (let d = a; d <= b; d = plus(d, 1)) if (new Date(d).getUTCDay() % 6) n++; return n; };
+const label = (p) => (p.kind ? [p.kind, p.name].filter(Boolean).join(': ') : `${OKR[p.okr].code}: ${p.name}`);
+const isOkr = (p) => !p.kind, away = (p) => p.kind === 'Cuti';
+const prog = (p) => (p.done ? 100 : p.steps.length ? Math.round(p.steps.filter((s) => s.done).length / p.steps.length * 100) : null);
+const est = (p) => work(p.from, p.plan) || 1, used = (p) => work(p.from, p.done ?? T), time = (p) => Math.min(100, Math.round(used(p) / est(p) * 100));
+const status = (p) => (p.done ? 'done' : p.since ? 'stop' : p.from > T ? 'wait' : 'going');
+const cond = (p) => (p.done || away(p) ? '' : p.to > p.plan || p.to < T ? 'Meleset' : p.from <= T && prog(p) !== null && time(p) - prog(p) >= 25 ? 'Tertinggal' : '');
+const avg = (l) => { const s = l.flatMap((p) => p.steps.map((x) => p.done || x.done)); return s.length ? Math.round(s.filter(Boolean).length / s.length * 100) : 0; };
+const why = (p) => [p.to > p.plan && `Mundur ${work(plus(p.plan, 1), p.to)} hari kerja${p.moved ? `. ${p.moved}` : ''}`, p.since && !p.done && `Blocked sejak ${fmt(p.since)}. ${p.reason}`,
+  cond(p) === 'Tertinggal' && !p.since && `Baru ${p.steps.filter((s) => s.done).length} dari ${p.steps.length} langkah selesai, waktunya sudah terpakai ${time(p)}%`].filter(Boolean).join('. ');
+const tone = (p) => (cond(p) ? `<span class="${cond(p) === 'Meleset' ? 'late' : ''}"><b>${cond(p)}</b></span>` : '');
+const inSem = (p, v) => v === '' || (isOkr(p) ? OKR[p.okr].sem === Number(v) : p.from <= SEM[v][2] && p.to >= SEM[v][1]);
+const tell = (parts, none) => { const s = parts.filter(Boolean).join(', '); return s ? s[0].toUpperCase() + s.slice(1) : none; };
+
+const name = (p, short) => `<button class="link name" data-act="detail" data-v="${p.id}">${esc(short ? p.name : label(p))}</button>`;
+const mark = (s) => `<span class="st"><i class="key s-${s}"></i>${STATUS[s]}</span>`;
+const pick = (key, text, pairs) => `<label class="f">${text}<select data-k="${key}">${pairs.map(([v, t]) => `<option value="${v}"${String(V[key]) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+const sems = SEM.map(([n], i) => [i, n]), engs = [['', 'Semua engineer'], ...ENG.map((e, i) => [i, e.name])];
+const group = (key, text, pairs) => `<div class="group" role="group" aria-label="${text}">${pairs.map(([v, t]) => `<button class="btn" data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${V[key] === v}">${t}</button>`).join('')}</div>`;
+
+/* Axis */
+const axis = (start, weeks, dw = 17) => { const days = weeks * 7; return { start, days, weeks, dw, end: plus(start, days - 1), x: (d) => diff(start, d) / days * 100, w: (n) => n / days * 100, now: (diff(start, T) + .5) / days * 100 }; };
+const span = (list) => { const a = monday(min(T, list.map((p) => p.from).sort()[0] ?? T)), z = max(T, list.map((p) => max(p.to, p.done ?? p.to)).sort().at(-1) ?? T); return axis(a, Math.max(4, Math.ceil((diff(a, z) + 1) / 7))); };
+const inside = (ax) => T >= ax.start && T <= ax.end;
+const today = (ax) => (inside(ax) ? `<span class="today" style="left:${ax.now}%"></span>` : '');
+const ruler = (ax) => {
+  const marks = ax.weeks > 12 ? Array.from({ length: ax.days }, (_, n) => plus(ax.start, n)).filter((d) => d.endsWith('-01')) : Array.from({ length: ax.weeks }, (_, n) => plus(ax.start, n * 7));
+  return `<div class="track" style="--w:${ax.weeks}">${marks.filter((d) => !inside(ax) || (d < T ? diff(d, T) / ax.days > .15 : diff(T, d) / ax.days > .06)).map((d) => `<span class="tick" style="left:${ax.x(d)}%">${ax.weeks > 12 ? month.format(new Date(d)) : fmt(d)}</span>`).join('')}${inside(ax) ? `<span class="flag" style="left:${ax.now}%">Hari ini</span>` : ''}</div>`;
+};
+const track = (ax, html, attrs = '') => `<div class="track" style="--w:${ax.weeks};${attrs.startsWith('min') ? attrs : ''}"${attrs.startsWith('min') ? '' : ` ${attrs}`}>${html}${today(ax)}</div>`;
+function body(p) {
+  const end = p.done ?? max(p.to, p.from > T ? p.to : min(max(p.to, T), '2099')), n = diff(p.from, end) + 1, plan = Math.min(diff(p.from, p.plan) + 1, n), part = (cls, from, len) => (len > 0 ? `<i class="${cls}" style="left:${from / n * 100}%;width:${len / n * 100}%"></i>` : '');
+  const stop = p.since && !p.done ? diff(p.from, p.since) : plan;
+  return { n, html: `<span class="body">${part('plan', 0, plan)}${p.done ? '' : part('fill', 0, plan * (prog(p) ?? 0) / 100)}${part('stop', stop, plan - stop)}${part('over', plan, n - plan)}</span>` };
+}
+const kind = (p) => (p.done ? ' is-done' : '') + (p.kind ? ' is-adhoc' : '');
+const plain = (p, ax) => { const b = body(p); return `<div class="bar${kind(p)}" style="left:${ax.x(p.from)}%;width:${ax.w(b.n)}%;top:calc(50% - 10px)">${b.html}</div>`; };
+const said = (p) => `${label(p)}, ${fmt(p.from)} sampai ${fmt(p.done ?? p.to)}, ${STATUS[status(p)]}${prog(p) === null ? '' : `, progress ${prog(p)}%`}${cond(p) ? `, ${cond(p)}` : ''}`;
+/** All work of one engineer. Labels that would touch go to the next lane. */
+function lane(list, ax, attrs = '') {
+  const free = [], seen = list.filter((p) => p.from <= ax.end && (p.done ?? max(p.to, T)) >= ax.start), off = seen.filter(away);
+  const bars = seen.filter((p) => !away(p)).sort((a, b) => a.from.localeCompare(b.from)).map((p) => {
+    const b = body(p), at = Math.max(0, diff(ax.start, p.from)), skip = Math.max(0, diff(p.from, ax.start)), text = label(p) + (status(p) === 'stop' ? ', blocked' : '');
+    let l = free.findIndex((x) => x <= at); if (l < 0) l = free.length;
+    free[l] = Math.max(diff(ax.start, p.from) + b.n, at + text.length * 7.2 / ax.dw + 1);
+    return `<button class="bar${kind(p)}" data-act="detail" data-v="${p.id}" aria-label="${esc(said(p))}" style="left:${ax.x(p.from)}%;width:${ax.w(b.n)}%;top:${8 + l * 52}px"><span class="text" style="margin-left:${skip / b.n * 100}%">${esc(text)}</span>${b.html}</button>`;
+  }).join('');
+  return `<div class="track" ${attrs} style="--w:${ax.weeks};min-height:${Math.max(64, free.length * 52 + (off.length ? 28 : 8))}px">${off.map((p) => `<div class="away" style="left:${ax.x(p.from)}%;width:${ax.w(diff(p.from, p.to) + 1)}%"><span>Cuti</span></div>`).join('')}${today(ax)}${bars}</div>`;
+}
+const legend = `<div class="legend"><span><i class="key s-going"></i>OKR, isi batang adalah progress</span><span><i class="key s-done"></i>Selesai</span><span><i class="key s-stop"></i>Blocked</span><span><i class="key s-over"></i>Lewat dari rencana awal</span><span><i class="key s-adhoc"></i>Adhoc</span></div>`;
+
+/* Pages */
+function timeline() {
+  const ax = V.range.startsWith('s') ? axis(monday(SEM[V.range[1]][1]), 27, 9) : axis(plus(monday(T), V.range === '4' ? -7 : -14), Number(V.range), V.range === '4' ? 34 : 17);
+  const mine = P.filter((p) => !away(p)), late = mine.filter((p) => cond(p) === 'Meleset').length, lag = mine.filter((p) => cond(p) === 'Tertinggal').length, free = OKR.map((o, i) => i).filter((i) => !P.some((p) => p.okr === i));
+  return `<div class="top"><h1>${tell([late && `${late} pekerjaan meleset`, lag && `${lag} tertinggal`], 'Semua pekerjaan sesuai rencana')}</h1><div class="tools">
+      ${pick('range', 'Rentang', [['4', '4 minggu'], ['8', '8 minggu'], ['s0', SEM[0][0]], ['s1', SEM[1][0]]])}
+      <details class="menu"><summary class="btn">Kelola</summary><ul><li><button class="link" data-act="list" data-v="eng">Engineer</button></li><li><button class="link" data-act="list" data-v="sem">Semester</button></li><li><button class="link" data-act="list" data-v="type">Jenis jadwal</button></li></ul></details>
+      <button class="btn main" data-act="plan">Tambah jadwal</button></div></div>
+    <div class="board time" tabindex="0" role="region" aria-label="Timeline per engineer"><div class="inner" style="--min:${168 + ax.days * ax.dw}px"><div class="row ruler"><div class="who"></div>${ruler(ax)}</div>
+      ${ENG.map((e, i) => `<div class="row"><div class="who"><button class="link name" data-act="person" data-v="${i}">${e.name}</button><br><small class="muted">1 on 1 ${fmt(e.date)}</small></div>${lane(P.filter((p) => p.eng === i), ax, `data-eng="${i}" data-start="${ax.start}" data-days="${ax.days}"`)}</div>`).join('')}</div></div>
+    ${legend}<p class="small muted" style="margin-top:8px">Klik tanggal kosong untuk menambah jadwal di tanggal itu</p>
+    <section class="sec"><h2>OKR belum dijadwalkan</h2>${free.length ? `<ul>${free.map((i) => `<li class="acts" style="align-items:center"><span>${OKR[i].code} ${esc(OKR[i].name)}, <span class="muted">${SEM[OKR[i].sem][0]}</span></span><button class="link" data-act="plan" data-v="${i}" aria-label="Tambah project ke ${OKR[i].code}">Tambah project</button></li>`).join('')}</ul>` : '<p class="muted">Semua OKR sudah punya project</p>'}</section>`;
+}
+
+function okr() {
+  const list = OKR.map((o, i) => ({ ...o, i, mine: P.filter((p) => p.okr === i).sort((a, b) => Boolean(a.done) - Boolean(b.done)) })).filter((o) => o.sem === Number(V.okrSem)), ax = span(list.flatMap((o) => o.mine));
+  const has = (c) => list.filter((o) => o.mine.some((p) => cond(p) === c)), late = has('Meleset'), lag = has('Tertinggal').filter((o) => !late.includes(o));
+  const row = (p) => `<div class="row${p.done ? ' old' : ''}"><div><div>${name(p, true)}</div><small class="muted">${ENG[p.eng].name}${p.pr === 'Normal' ? '' : `, ${p.pr}`}. ${fmt(p.from)} sampai ${fmt(p.done ?? p.to)}</small>${p.done ? (p.result ? `<small>${esc(p.result)}</small>` : `<div><button class="link small" data-act="result" data-v="${p.id}" aria-label="Isi hasil ${esc(p.name)}">Isi hasil</button></div>`) : ''}</div>
+    ${track(ax, plain(p, ax))}<div class="num">${prog(p) === null ? '' : `${prog(p)}%`}</div><div class="state">${tone(p) || (p.done ? '<span class="muted">Selesai</span>' : status(p) === 'wait' ? '<span class="muted">Belum mulai</span>' : 'Sesuai')}${p.since && !p.done ? '<small class="muted">Blocked</small>' : ''}</div></div>`;
+  return `<div class="top"><h1>${list.length ? tell([late.length && `${late.length} OKR meleset`, lag.length && `${lag.length} OKR tertinggal`], list.some((o) => o.mine.length) ? 'Semua OKR sesuai rencana' : 'OKR semester ini belum punya project') : 'Belum ada OKR di semester ini'}</h1><div class="tools">${pick('okrSem', 'Semester', sems)}<button class="btn main" data-act="okrform">Tambah OKR</button></div></div>
+    <div class="board okr"><div class="row ruler"><div>OKR dan project</div>${ruler(ax)}<div class="num">Progress</div><div class="state">Kondisi</div></div>${list.map((o) => `<div class="row oh"><div><h2 style="font-size:15px">${o.code} ${esc(o.name)}</h2><div class="acts small"><button class="link" data-act="plan" data-v="${o.i}" aria-label="Tambah project ke ${o.code}">Tambah project</button><button class="link" data-act="okrform" data-v="${o.i}" aria-label="Ubah ${o.code}">Ubah</button></div></div>${track(ax, '')}<div class="num"><b>${o.mine.length ? `${avg(o.mine)}%` : ''}</b></div><div class="state">${o.mine.length ? '' : '<span class="muted">Belum ada project</span>'}</div></div>${o.mine.map(row).join('')}`).join('')}</div>${legend.replace('<span><i class="key s-adhoc"></i>Adhoc</span>', '')}`;
+}
+
+function dash() {
+  const all = P.filter((p) => isOkr(p) && inSem(p, V.dashSem) && (V.dashEng === '' || p.eng === Number(V.dashEng))), bad = all.filter(cond).sort((a, b) => (cond(b) === 'Meleset') - (cond(a) === 'Meleset')), ax = span(bad), shown = all.filter((p) => !V.st || status(p) === V.st);
+  const count = (s, l = all) => l.filter((p) => status(p) === s).length, stack = (l, cls, w = 100) => `<div class="stack ${cls}" style="width:${w}%" aria-hidden="true">${Object.keys(STATUS).filter((s) => count(s, l)).map((s) => `<i class="s-${s}" style="flex:${count(s, l)}"></i>`).join('')}</div>`;
+  const people = ENG.map((e, i) => [e.name, all.filter((p) => p.eng === i)]).filter(([, l]) => l.length), most = Math.max(...people.map(([, l]) => l.length));
+  return `<div class="top"><h1>${all.length ? `Progress ${avg(all)}%, ${bad.length ? `${bad.length} project perlu perhatian` : 'tidak ada yang tertinggal'}` : 'Belum ada project di pilihan ini'}</h1><div class="tools">${pick('dashSem', 'Semester', sems)}${pick('dashEng', 'Engineer', engs)}</div></div>
+    ${bad.length ? `<div class="board alert"><div class="row ruler"><div>Perlu perhatian</div>${ruler(ax)}<div></div></div>${bad.map((p) => `<div class="row"><div><h2>${name(p)}</h2><p>${esc(why(p))}</p><small class="muted">${ENG[p.eng].name}, target ${fmt(p.to)}, progress ${prog(p)}%</small></div>${track(ax, plain(p, ax))}<div>${tone(p)}</div></div>`).join('')}</div>` : ''}
+    ${all.length ? `<div class="split"><section><h2>${all.length} project menurut status</h2>${stack(all, '')}<div class="filters" role="group" aria-label="Saring daftar menurut status">${Object.keys(STATUS).map((s) => `<button class="btn" data-act="st" data-v="${s}" aria-pressed="${V.st === s}">${mark(s)}<b class="num">${count(s)}</b></button>`).join('')}</div></section>
+      <section><h2>Per engineer</h2><ul class="heads">${people.map(([n, l]) => `<li><span>${n}</span><span><span class="hide">${l.length} project</span>${stack(l, 'thin', l.length / most * 100)}</span></li>`).join('')}</ul></section></div>
+    <div class="wide" tabindex="0" role="region" aria-label="Daftar project"><table><thead><tr><th>${V.st ? `Project ${STATUS[V.st].toLowerCase()}` : 'Semua project'}</th><th>Engineer</th><th>Priority</th><th>Status</th><th class="r">Progress</th><th>Target</th><th>Kondisi</th></tr></thead><tbody>${shown.map((p) => `<tr><td>${name(p)}</td><td>${ENG[p.eng].name}</td><td>${p.pr}</td><td>${mark(status(p))}</td><td class="r num">${prog(p) ?? 0}%</td><td>${p.done ? `Selesai ${fmt(p.done)}` : fmt(p.to)}</td><td>${tone(p)}</td></tr>`).join('') || '<tr><td colspan="7" class="muted">Tidak ada project dengan status ini</td></tr>'}</tbody></table></div>` : '<p class="muted">Pilih semester atau engineer lain, atau tambah project dari halaman OKR</p>'}`;
+}
+
+function meet() {
+  const e = ENG[V.eng], all = P.filter((p) => p.eng === V.eng), open = all.filter((p) => !p.done && !away(p)), done = all.filter((p) => p.done), ax = axis(plus(monday(T), -14), 5, 24), acts = F.filter((f) => f.to === e.name && (!f.done || V.just.has(f.id)));
+  return `<div class="meet"><div class="people" role="group" aria-label="Pilih engineer">${ENG.map((x, i) => `<button class="btn" data-act="person" data-v="${i}" aria-pressed="${i === V.eng}">${x.name}<small>${fmt(x.date)}</small></button>`).join('')}</div>
+    <div><div class="top"><div><h1>1 on 1 ${e.name}, ${fmt(e.date)}</h1><p class="muted">${open.filter((p) => V.said[p.id]).length} dari ${open.length} pekerjaan sudah dibahas</p></div><label class="f">Tanggal pertemuan<input type="date" data-k="meetDate" value="${e.date}" required></label></div>
+    <div class="board" style="--cols:minmax(0,1fr)" tabindex="0" role="region" aria-label="Jadwal ${e.name}"><div style="min-width:640px"><div class="row ruler">${ruler(ax)}</div><div class="row">${lane(all, ax)}</div></div></div>
+    ${open.map((p) => `<article class="task"><div><h2>${name(p)}</h2><p class="muted">${STATUS[status(p)]}, target ${fmt(p.to)}${prog(p) === null ? '' : `, progress ${prog(p)}%`}</p>${cond(p) ? `<p>${tone(p)}. ${esc(why(p))}</p>` : ''}<div style="margin-top:12px">${`<div class="group" role="group" aria-label="Hasil bahasan ${esc(p.name)}">${['Sesuai', 'Meleset', 'Selesai'].map((o) => `<button class="btn" data-act="said" data-k="${p.id}" data-v="${o}" aria-pressed="${V.said[p.id] === o}">${o}</button>`).join('')}</div>`}</div></div>
+      ${p.steps.length ? `<ul>${p.steps.map((s, i) => `<li><label class="check"><input type="checkbox" data-act="step" data-k="${p.id}" data-v="${i}"${s.done ? ' checked' : ''}><span>${s.text}</span></label></li>`).join('')}</ul>` : '<p class="muted">Belum ada checklist</p>'}</article>`).join('') || '<p class="muted" style="padding:24px 0">Tidak ada pekerjaan yang berjalan</p>'}
+    ${done.length ? `<section class="sec"><h2>Selesai sejak 1 on 1 terakhir</h2>${done.map((p) => `<div>${name(p)} <span class="muted">${fmt(p.done)}</span></div>`).join('')}</section>` : ''}
+    <section class="sec"><h2>Action item</h2>${acts.map((f) => `<label class="check"><input type="checkbox" data-act="tick" data-v="${f.id}"${f.done ? ' checked' : ''}><span>${esc(f.text)}</span></label>`).join('') || '<p class="muted">Belum ada action item</p>'}<form class="add" id="act"><label class="f">Action item baru<input name="text" required autocomplete="off"></label><button class="btn">Tambah</button></form></section></div></div>`;
+}
+
+function follow() {
+  const open = V.fst === 'open', list = F.filter((f) => (f.done !== open || V.just.has(f.id)) && (!V.who || f.to === V.who)).sort((a, b) => (a.due || '9').localeCompare(b.due || '9')), people = [...new Set(F.map((f) => f.to))].sort(), sunday = plus(monday(T), 6), ax = axis(plus(monday(T), -14), 5);
+  const cut = (n, t) => [n, list.filter(t)], groups = !open ? [['Sudah selesai', list]] : V.fby === 'who' ? people.map((n) => cut(n, (f) => f.to === n)) : [cut('Lewat tenggat', (f) => f.due && f.due < T), cut('Hari ini', (f) => f.due === T), cut('Minggu ini', (f) => f.due > T && f.due <= sunday), cut('Nanti', (f) => f.due > sunday), cut('Tanpa tenggat', (f) => !f.due)];
+  const live = F.filter((f) => !f.done), late = live.filter((f) => f.due && f.due < T).length, now = live.filter((f) => f.due === T).length, pos = (d) => Math.min(99, Math.max(1, (diff(ax.start, d) + .5) / ax.days * 100));
+  const dot = (f) => (f.due ? `${!f.done && f.due < T ? `<i class="lag s-over" style="left:${pos(f.due)}%;width:${ax.now - pos(f.due)}%"></i>` : ''}<i class="due${f.done ? ' done' : f.due < T ? ' late' : f.due === T ? ' now' : ''}" style="left:${pos(f.due)}%"></i>` : '');
+  const when = (f) => (!f.due ? '<span class="muted">Tanpa tenggat</span>' : f.done ? fmt(f.due) : f.due < T ? `<span class="late">${fmt(f.due)}</span><small class="late">Lewat ${work(plus(f.due, 1), T)} hari kerja</small>` : f.due === T ? '<b>Hari ini</b>' : fmt(f.due));
+  return `<div class="top"><h1>${tell([late && `${late} lewat tenggat`, now && `${now} untuk hari ini`], live.length ? 'Tidak ada yang mendesak' : 'Semua follow up selesai')}</h1><button class="btn main" data-act="follow">Tambah follow up</button></div>
+    <div class="tools" style="margin-bottom:16px">${group('fst', 'Status', [['open', 'Terbuka'], ['done', 'Selesai']])}${open ? group('fby', 'Kelompokkan', [['due', 'Per tenggat'], ['who', 'Per orang']]) : ''}${pick('who', 'Untuk', [['', 'Semua orang'], ...people.map((n) => [n, n])])}</div>
+    ${list.length ? `<div class="board fu"><div class="row ruler"><div>Follow up</div>${ruler(ax)}<div>Tenggat</div><div></div></div>${groups.filter(([, l]) => l.length).map(([n, l]) => `<div class="row gh"><h2>${esc(n)}</h2>${track(ax, '')}<div></div><div></div></div>${l.map((f) => `<div class="row"><label class="check"><input type="checkbox" data-act="tick" data-v="${f.id}"${f.done ? ' checked' : ''}><span>${esc(f.text)}<small class="muted">${esc([f.to, f.about].filter(Boolean).join('. '))}</small></span></label>${track(ax, dot(f))}<div>${when(f)}</div><div><button class="link" data-act="follow" data-v="${f.id}" aria-label="Ubah ${esc(f.text)}">Ubah</button></div></div>`).join('')}`).join('')}</div>` : `<p class="muted">${open ? 'Tidak ada yang perlu ditindaklanjuti' : 'Belum ada yang selesai'}${V.who ? ` untuk ${esc(V.who)}` : ''}</p>`}`;
+}
+
+function report() {
+  const list = P.filter((p) => !away(p) && p.from <= V.till && (p.done ?? T) >= V.from && (V.repEng === '' || p.eng === Number(V.repEng))), over = list.filter((p) => used(p) > est(p)).length, extra = list.filter((p) => p.kind).length, done = list.filter((p) => p.done);
+  return `<div class="top"><h1>${list.length ? `${over ? `${over} dari ${list.length} pekerjaan lewat estimasi` : 'Tidak ada yang lewat estimasi'}${extra ? `, ${extra} pekerjaan di luar OKR` : ''}` : 'Tidak ada pekerjaan di rentang ini'}</h1>
+    <div class="tools"><label class="f">Dari<input type="date" data-k="from" value="${V.from}" max="${V.till}" required></label><label class="f">Sampai<input type="date" data-k="till" value="${V.till}" min="${V.from}" required></label>${pick('repEng', 'Engineer', engs)}</div></div>
+    ${list.length ? `<div class="wide" tabindex="0" role="region" aria-label="Estimasi dan aktual"><table><thead><tr><th>Pekerjaan</th><th class="r">Estimasi</th><th class="r">Aktual</th><th>Selisih</th><th>Status</th><th class="r">Progress</th></tr></thead>${ENG.map((e, i) => [e, list.filter((p) => p.eng === i)]).filter(([, l]) => l.length).map(([e, l]) => `<tbody><tr><th colspan="6" scope="rowgroup">${e.name}</th></tr>${l.map((p) => { const d = used(p) - est(p); return `<tr><td>${name(p)}</td><td class="r num">${est(p)} hari</td><td class="r num">${used(p)} hari</td><td>${d > 0 ? `<span class="late">Lewat ${d} hari</span>` : p.done ? (d ? `Lebih cepat ${-d} hari` : 'Tepat') : '<span class="muted">Masih dalam estimasi</span>'}</td><td>${mark(status(p))}</td><td class="r num">${prog(p) === null ? '<span class="muted">Belum ada checklist</span>' : `${prog(p)}%`}</td></tr>`; }).join('')}</tbody>`).join('')}</table></div>
+    <section class="sec"><h2>Hasil project</h2>${done.map((p) => `<div class="task" style="padding:12px 0"><div>${name(p)}<br><small class="muted">${ENG[p.eng].name}, selesai ${fmt(p.done)}</small></div><div><p>${p.result ? esc(p.result) : '<span class="muted">Hasil belum diisi</span>'}</p><button class="link" data-act="result" data-v="${p.id}" aria-label="${p.result ? 'Ubah' : 'Isi'} hasil ${esc(p.name)}">${p.result ? 'Ubah' : 'Isi'} hasil</button></div></div>`).join('') || '<p class="muted">Belum ada project yang selesai di rentang ini</p>'}</section>` : '<p class="muted">Ubah tanggal atau pilih engineer lain</p>'}`;
+}
+
+const EMPTY = { timeline: ['Belum ada jadwal', 'Tambah jadwal pertama untuk mengisi papan', 'plan', 'Tambah jadwal'], okr: ['Belum ada OKR', 'Tambah OKR, lalu isi project di dalamnya', 'okrform', 'Tambah OKR'], dash: ['Belum ada project', 'Dashboard terisi setelah ada project OKR', 'plan', 'Tambah jadwal'],
+  meet: ['Belum ada jadwal 1 on 1', 'Jadwal 1 on 1 muncul setelah ada engineer', 'list', 'Lihat engineer'], follow: ['Belum ada follow up', 'Catat hal yang perlu kamu tanyakan lagi ke orang lain', 'follow', 'Tambah follow up'], report: ['Belum ada yang dilaporkan', 'Laporan terisi setelah ada pekerjaan di timeline', 'plan', 'Tambah jadwal'] };
+const draw = { timeline, okr, dash, meet, follow, report };
+const page = () => (draw[location.hash.slice(1)] ? location.hash.slice(1) : 'timeline');
+function render(el) {
+  const now = page(), e = EMPTY[now];
+  $('#nav').innerHTML = Object.entries(PAGES).map(([k, n]) => `<a href="#${k}"${k === now ? ' aria-current="page"' : ''}>${n}</a>`).join('');
+  $('#app').innerHTML = V.state === 'load' ? '<div class="blank" role="status"><h1>Memuat data</h1><p>Mengambil jadwal dari komputer ini</p></div>'
+    : V.state === 'error' ? '<div class="blank" role="alert"><h1>Data tidak bisa dimuat</h1><p>EM-Suite tidak berjalan. Jalankan <code>npm start</code> di folder EM-Suite, lalu coba lagi</p><button class="btn main" data-act="retry">Coba lagi</button></div>'
+    : V.state === 'empty' ? `<div class="blank"><h1>${e[0]}</h1><p>${e[1]}</p><button class="btn main" data-act="${e[2]}"${e[2] === 'list' ? ' data-v="eng"' : ''}>${e[3]}</button></div>` : draw[now]();
+  $('#state').value = V.state;
+  const d = el?.dataset; if (!d) return;
+  const same = [...document.querySelectorAll(d.act ? `[data-act="${d.act}"]` : `#app [data-k="${d.k}"]`)].find((x) => x.dataset.k === d.k && x.dataset.v === d.v);
+  same?.focus({ preventScroll: true });
+}
+
+/* Dialogs */
+let save = null;
+const open = (html) => { dlg.innerHTML = html; if (!dlg.open) dlg.showModal(); };
+const opts = (pairs, at) => pairs.map(([v, t]) => `<option value="${v}"${String(v) === String(at) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+const form = (title, html, fn) => { save = fn; open(`<form id="form"><h2 id="dlgT">${title}</h2>${html}<p class="late" role="alert" id="err" hidden></p><div class="end"><button type="button" class="btn" data-act="close">Batal</button><button class="btn main">Simpan</button></div></form>`); dlg.querySelector('input, select, textarea')?.focus(); };
+const input = (n, text, v = '', more = 'required') => `<label class="f">${text}<input name="${n}" value="${esc(v)}" autocomplete="off" ${more}></label>`;
+function planForm(okrId, at = {}) {
+  form('Tambah jadwal', `<label class="f">Jenis<select name="kind">${opts([...OKR.map((o, i) => [i, `${o.code} ${o.name}`]), ['Adhoc', 'Adhoc'], ['Cuti', 'Cuti']], okrId ?? 0)}</select></label>${input('name', 'Nama pekerjaan', '', '')}<label class="f">Engineer<select name="eng">${opts(ENG.map((e, i) => [i, e.name]), at.eng ?? 0)}</select></label><div class="pair">${input('from', 'Mulai', at.day ?? T, 'type="date" required')}${input('plan', 'Target', at.day ?? plus(T, 7), 'type="date" required')}</div>`, (d) => {
+    if (d.plan < d.from) return 'Target harus sama dengan atau setelah tanggal mulai';
+    if (d.kind !== 'Cuti' && !d.name.trim()) return 'Isi nama pekerjaan';
+    const own = /^\d/.test(d.kind);
+    P.push({ id: P.length, name: d.name.trim(), eng: Number(d.eng), from: d.from, plan: d.plan, to: d.plan, pr: 'Normal', steps: own ? steps(0) : [], ...(own ? { okr: Number(d.kind) } : { kind: d.kind }) });
+  });
+}
+function followForm(id) {
+  const f = F[id] ?? { text: '', to: '', due: '' };
+  form(id === undefined ? 'Tambah follow up' : 'Ubah follow up', `${input('text', 'Yang perlu ditindaklanjuti', f.text)}${input('to', 'Untuk siapa', f.to)}${input('due', 'Tenggat, boleh kosong', f.due, 'type="date"')}`, (d) => {
+    if (!d.text.trim() || !d.to.trim()) return 'Isi follow up dan orangnya';
+    const next = { text: d.text.trim(), to: d.to.trim(), due: d.due };
+    if (id === undefined) F.push({ id: F.length, done: false, about: '', ...next }); else Object.assign(f, next);
+  });
+}
+function okrForm(i) {
+  const o = OKR[i];
+  form(o ? `Ubah ${o.code}` : 'Tambah OKR', `${input('name', 'Nama OKR', o?.name)}<label class="f">Semester<select name="sem">${opts(sems, o?.sem ?? V.okrSem)}</select></label>`, (d) => {
+    if (!d.name.trim()) return 'Isi nama OKR';
+    if (o) Object.assign(o, { name: d.name.trim(), sem: Number(d.sem) }); else OKR.push({ code: `OKR-${OKR.length + 1}`, name: d.name.trim(), sem: Number(d.sem) });
+    V.okrSem = d.sem;
+  });
+}
+const resultForm = (p) => form(p.result ? 'Ubah hasil' : 'Isi hasil', `<p>${esc(label(p))}</p><label class="f">Hasil project<textarea name="result" rows="3">${esc(p.result ?? '')}</textarea></label>`, (d) => { p.result = d.result.trim(); });
+function detail(p) {
+  const ax = span([p]);
+  open(`<div class="stackv"><h2 id="dlgT">${esc(label(p))}</h2><p>${ENG[p.eng].name}, ${fmt(p.from)} sampai ${fmt(p.done ?? p.to)}<br>${STATUS[status(p)]}${prog(p) === null ? '' : `, progress ${prog(p)}%`}${cond(p) ? `, ${tone(p)}` : ''}</p>${why(p) ? `<p>${esc(why(p))}</p>` : ''}
+    <div class="board" style="--cols:minmax(0,1fr)"><div class="row ruler">${ruler(ax)}</div><div class="row">${track(ax, plain(p, ax))}</div></div>
+    ${p.steps.length && !p.done ? `<ul>${p.steps.map((s, i) => `<li><label class="check"><input type="checkbox" data-act="dstep" data-k="${p.id}" data-v="${i}"${s.done ? ' checked' : ''}><span>${s.text}</span></label></li>`).join('')}</ul>` : ''}
+    ${p.done ? `<p>${p.result ? esc(p.result) : '<span class="muted">Hasil belum diisi</span>'}</p>` : ''}<div class="end">${p.done ? `<button class="btn" data-act="result" data-v="${p.id}">${p.result ? 'Ubah' : 'Isi'} hasil</button>` : ''}<button class="btn main" data-act="close">Tutup</button></div></div>`);
+}
+const LISTS = { eng: ['Engineer', () => ENG.map((e) => `${e.name}, 1 on 1 ${fmt(e.date)}`)], sem: ['Semester', () => SEM.map(([n, a, b]) => `${n}, ${fmt(a)} sampai ${fmt(b)}`)], type: ['Jenis jadwal', () => ['OKR', 'Adhoc', 'Cuti']] };
+// TODO: these lists are read only in the mockup. The app keeps its own edit forms.
+const list = (v) => open(`<div class="stackv"><h2 id="dlgT">${LISTS[v][0]}</h2><ul>${LISTS[v][1]().map((t) => `<li style="padding:8px 0;border-top:1px solid var(--line)">${t}</li>`).join('')}</ul><p class="small muted">Di mockup ini daftarnya hanya bisa dilihat. Form ubah tetap seperti di aplikasi</p><div class="end"><button class="btn main" data-act="close">Tutup</button></div></div>`);
+
+const acts = {
+  theme: () => { const dark = document.documentElement.dataset.theme === 'light'; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; $('#theme').textContent = dark ? 'Mode terang' : 'Mode gelap'; },
+  close: () => dlg.close(), list, detail: (v) => detail(P[v]), plan: (v) => planForm(v), follow: (v) => followForm(v), okrform: (v) => okrForm(v), result: (v) => resultForm(P[v]),
+};
+const changes = {
+  retry: () => { V.state = ''; }, set: (v, k) => { V[k] = v; V.just.clear(); }, st: (v) => { V.st = V.st === v ? '' : v; }, said: (v, k) => { V.said[k] = V.said[k] === v ? '' : v; },
+  step: (v, k) => { const s = P[k].steps[v]; s.done = !s.done; }, tick: (v) => { const f = F[v]; f.done = !f.done; V.just.add(f.id); },
+  dstep: (v, k) => { const s = P[k].steps[v]; s.done = !s.done; detail(P[k]); dlg.querySelector(`[data-act=dstep][data-v="${v}"]`).focus(); },
+  person: (v) => { V.eng = Number(v); V.just.clear(); if (page() !== 'meet') location.hash = 'meet'; },
+};
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'), box = $('.menu[open]');
+  if (box && !ev.target.closest('.menu summary')) box.open = false;
+  if (el) { const { act, v, k } = el.dataset; if (acts[act]) return acts[act](v, k); changes[act](v, k); return render(act === 'dstep' ? undefined : el); }
+  const t = ev.target.closest('.track[data-eng]');
+  if (t) { const r = t.getBoundingClientRect(); planForm(undefined, { eng: t.dataset.eng, day: plus(t.dataset.start, Math.floor((ev.clientX - r.left) / r.width * t.dataset.days)) }); }
+});
+document.addEventListener('change', (ev) => {
+  const el = ev.target, k = el.dataset.k;
+  if (el.id === 'state') { V.state = el.value; return render(); }
+  if (!k || el.dataset.act) return;
+  if (!el.value && el.required) return render(el);
+  if (k === 'meetDate') ENG[V.eng].date = el.value; else V[k] = el.value;
+  V.just.clear(); render(el);
+});
+document.addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const d = Object.fromEntries(new FormData(ev.target));
+  if (ev.target.id === 'act') { if (!d.text.trim()) return; F.push({ id: F.length, text: d.text.trim(), to: ENG[V.eng].name, due: '', about: `Dari 1 on 1 ${fmt(ENG[V.eng].date)}`, done: false }); render(); return $('#act input').focus(); }
+  const bad = save(d), err = $('#err');
+  if (bad) { err.hidden = false; err.textContent = bad; return; }
+  V.state = ''; dlg.close(); render(); $('#say').textContent = 'Tersimpan';
+});
+document.addEventListener('keydown', (ev) => { const box = $('.menu[open]'); if (ev.key === 'Escape' && box) { box.open = false; box.querySelector('summary').focus(); } });
+addEventListener('hashchange', () => { V.just.clear(); render(); scrollTo(0, 0); $('#app').focus({ preventScroll: true }); });
+render();
+</script>
+</body>
+</html>

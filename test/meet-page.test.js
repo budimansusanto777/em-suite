@@ -72,7 +72,15 @@ test('engineer nonaktif tidak bisa dipilih', () => {
   const html = renderMeet(s, view({ engineerId: 1 }), TODAY);
   assert.match(html, /<h1>1 on 1 Engineer B, 17 Des<\/h1>/);
   assert.doesNotMatch(html, /Engineer A/);
-  assert.match(renderMeet(emptyState(), view(), TODAY), /Belum ada engineer\. Tambah engineer untuk mulai\./);
+  assert.match(renderMeet(emptyState(), view(), TODAY), /<h1>Belum ada engineer<\/h1>/);
+  s.engineers.forEach((e) => { e.active = false; });
+  assert.match(renderMeet(s, view(), TODAY), /<h1>Semua engineer nonaktif<\/h1>/);
+});
+
+test('jadwal engineer tampil di penggaris di atas bahasannya', () => {
+  const html = renderMeet(sampleState(), view(), TODAY), [strip] = html.split('<section>');
+  assert.match(strip, /class="flag"/);
+  assert.deepEqual([...strip.matchAll(/class="bar[^>]*data-v="(\d+)"/g)].map((m) => Number(m[1])), [1, 2, 3]);
 });
 
 test('action item yang selesai di pertemuan ini masih tampil tercentang', () => {

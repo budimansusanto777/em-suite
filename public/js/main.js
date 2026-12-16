@@ -8,14 +8,14 @@ import { renderMeet } from './pages/meet.js';
 import { defaultSemester, renderOkr } from './pages/okr.js';
 import { defaultRange, rangeError, renderReport } from './pages/report.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
-import { byId, fmt, openMeeting } from './ui.js';
+import { byId, esc, fmt, openMeeting } from './ui.js';
 
 const OFFLINE = 'EM-Suite tidak berjalan. Jalankan `npm start` di folder EM-Suite, lalu coba lagi.';
 const $ = (selector) => document.querySelector(selector);
 const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 
 const pages = {
-  timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null } },
+  timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null, weeks: 8 } },
   okr: { name: 'OKR', render: renderOkr, view: null },
   dash: { name: 'Dashboard', render: renderDashboard, view: { semesterId: undefined, engineerId: null, filter: null } },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
@@ -23,7 +23,13 @@ const pages = {
   report: { name: 'Laporan', render: renderReport, view: { engineerId: null } },
 };
 
-let state = null, page = 'timeline', drawnOn = null;
+/** The page named in the address, so links, Back and a reload all work. */
+function pageInAddress() {
+  const id = location.hash.slice(1);
+  return Object.hasOwn(pages, id) ? id : 'timeline';
+}
+
+let state = null, page = pageInAddress(), drawnOn = null;
 /** Item id when the dialog shows its detail, so ticking a step can refresh it. */
 let detailId = null;
 /** Selector of the control that opened the dialog, to give focus back to it. */
@@ -63,18 +69,27 @@ export async function send(name, args, { inMeeting = false, redraw = true } = {}
 
 async function load() {
   const result = await enqueue('/api/state');
-  if (result.error) return showNotice(result.error, true);
+  if (result.error && state) return showNotice(result.error, true);
+  if (result.error) return showLoadError(result.error);
+  const isFirst = !state;
   state = result.state;
   pages.okr.view ??= { semesterId: defaultSemester(state, todayLocal()) };
   if (pages.dash.view.semesterId === undefined) pages.dash.view.semesterId = defaultSemester(state, todayLocal());
   showNotice('');
   render();
+  if (isFirst) scrollToToday();
 }
 
 function showNotice(text, retry = false) {
   notice.hidden = !text;
   notice.textContent = text;
   if (retry) notice.insertAdjacentHTML('beforeend', ' <button class="btn" data-act="reload">Coba lagi</button>');
+}
+
+/** Fills the page when there is nothing to show yet. */
+function showLoadError(error) {
+  drawNav();
+  app.innerHTML = `<div class="blank" role="alert"><h1>Data tidak bisa dimuat</h1><p>${esc(error)}</p><button class="btn main" data-act="reload">Coba lagi</button></div>`;
 }
 
 /** Sends a change that has no form. Errors go to the open dialog, or to the top of the page. */
@@ -91,6 +106,8 @@ async function act(name, args, options) {
 /** A selector that finds the same control again after a redraw. */
 function keyOf(el) {
   if (!el || el === document.body) return null;
+  if (el.closest('.menu')) return '.menu summary'; // Its other controls are hidden once the menu closes.
+  if (el.matches('nav a')) return `[href="${el.hash}"]`;
   if (el.id) return `#${el.id}`;
   if (el.dataset.act) return `[data-act="${el.dataset.act}"]${el.dataset.v ? `[data-v="${el.dataset.v}"]` : ''}`;
   if (el.name && el.form?.dataset.form) return `[data-form="${el.form.dataset.form}"] [name="${el.name}"]`;
@@ -108,13 +125,24 @@ function draw(root, html) {
   if (caret) el.setSelectionRange(...caret);
 }
 
+function drawNav() {
+  document.title = `${pages[page].name}, EM-Suite`;
+  draw($('#nav'), Object.entries(pages).map(([id, p]) => `<a href="#${id}"${id === page ? ' aria-current="page"' : ''}>${p.name}</a>`).join(''));
+}
+
 function render() {
   if (!state) return;
   drawnOn = todayLocal();
   const scroll = $('.scroll')?.scrollLeft ?? 0;
   draw(app, pages[page].render(state, pages[page].view, todayLocal()));
   if ($('.scroll')) $('.scroll').scrollLeft = scroll;
-  draw($('#nav'), Object.entries(pages).map(([id, p]) => `<button data-act="page" data-v="${id}"${id === page ? ' aria-current="page"' : ''}>${p.name}</button>`).join(''));
+  drawNav();
+}
+
+/** Brings today to the middle of a board that is wider than the screen. */
+function scrollToToday() {
+  const board = $('.scroll'), label = $('.scroll .flag');
+  if (label) board.scrollLeft += label.getBoundingClientRect().left - board.getBoundingClientRect().left - board.clientWidth / 2;
 }
 
 /** Redraws the parts of the 1 on 1 page that depend on its date. */
@@ -125,14 +153,26 @@ function redrawMeetingDate() {
   for (const part of ['.sheet h1', '.people', '.sheet section', '.finish span']) $(part).innerHTML = fresh.querySelector(part).innerHTML;
 }
 
-function go(to) {
+/** Shows the page in the address. Runs after a menu link, Back or Forward. */
+function showPage() {
+  if (dialog.open) closeDialog();
   saveNotes();
   pages.follow.view.just.clear();
-  page = to;
+  page = pageInAddress();
+  if (!state) return drawNav();
   app.innerHTML = '';
   render();
+  scrollToToday();
   scrollTo(0, 0);
+  app.focus({ preventScroll: true });
 }
+addEventListener('hashchange', showPage);
+
+function showTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  $('#theme').textContent = theme === 'dark' ? 'Mode terang' : 'Mode gelap';
+}
+showTheme(localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
 
 // ---------- Meeting notes ----------
 
@@ -283,20 +323,30 @@ const submits = {
   types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
 };
 
-function showReport(form, { from, to, engineerId }) {
-  const error = rangeError({ from, to });
-  if (error) return showFieldError(form, { error, field: 'to' });
+/** Keeps the old results in sight while the range is not valid. */
+function showReport({ from, to, engineerId }) {
+  const error = rangeError({ from, to }), box = $('#rangeError');
+  if (box) {
+    box.hidden = !error;
+    box.textContent = error ?? '';
+  }
+  if (error) return;
   const usual = defaultRange(todayLocal()), isUsual = from === usual.from && to === usual.to;
   pages.report.view = { ...(isUsual ? {} : { from, to }), engineerId: idOrNull(engineerId) };
-  render();
+  if (!$('#results')) return;
+  // Typing a date reports every digit, so the fields are never redrawn.
+  const fresh = document.createElement('div');
+  fresh.innerHTML = renderReport(state, pages.report.view, todayLocal());
+  for (const part of ['h1', '#results']) app.querySelector(part).innerHTML = fresh.querySelector(part).innerHTML;
+  $('#reportSemester').value = fresh.querySelector('#reportSemester').value;
 }
 
 document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const form = ev.target, button = form.querySelector('button:not([type=button])');
-  if (button.disabled) return;
   const values = Object.fromEntries(new FormData(form));
-  if (form.dataset.form === 'range') return showReport(form, values);
+  if (form.dataset.form === 'range') return showReport(values);
+  if (button.disabled) return;
   const [name, args] = submits[form.dataset.form](values, idOrNull(form.dataset.id), form);
   button.disabled = true;
   const result = await send(name, args, { inMeeting: page === 'meet', redraw: false });
@@ -324,7 +374,11 @@ function showFollow(change) {
 
 const actions = {
   reload: load,
-  page: (v) => go(v),
+  theme: () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    localStorage.setItem('theme', next);
+    showTheme(next);
+  },
   close: () => closeDialog(),
   types: () => open(forms.typeForm(state)),
   semesters: () => open(forms.semesterForm(state)),
@@ -352,10 +406,9 @@ const actions = {
   },
   dashFilter: (v) => {
     const { view } = pages.dash;
-    view.filter = view.filter === v ? null : v ?? null;
+    view.filter = view.filter === v ? null : v;
     render();
   },
-  dashSlice: (v) => actions.dashFilter(v),
   finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
   result: (v) => open(forms.resultForm(byId(state.items, Number(v)))),
   followStatus: (v) => showFollow({ status: v }),
@@ -373,7 +426,12 @@ const actions = {
   phab: (v) => open(forms.phabForm(byId(state.items, Number(v)))),
   meet: (v) => {
     Object.assign(pages.meet.view, { engineerId: Number(v), newAction: '' });
-    go('meet');
+    if (page !== 'meet') location.hash = 'meet';
+    else {
+      saveNotes();
+      render();
+      scrollTo(0, 0);
+    }
   },
   discussOk: (v) => act('discuss', { itemId: Number(v), outcome: 'ok' }),
   tickAction: (v, box) => act('toggleAction', { id: Number(v), done: box.checked }),
@@ -391,7 +449,16 @@ const actions = {
   },
 };
 
+document.addEventListener('keydown', (ev) => {
+  const menu = ev.key === 'Escape' && $('.menu[open]');
+  if (!menu) return;
+  menu.open = false;
+  menu.querySelector('summary').focus();
+});
+
 document.addEventListener('click', async (ev) => {
+  const menu = $('.menu[open]');
+  if (menu && !ev.target.closest('.menu summary')) menu.open = false;
   const el = ev.target.closest('[data-act]');
   if (!el || el.dataset.busy) return;
   // The second click of a double click lands on the next meeting's button, and closing cannot be undone.
@@ -406,11 +473,11 @@ document.addEventListener('click', async (ev) => {
 });
 
 document.addEventListener('change', (ev) => {
-  if (ev.target.id === 'timelineSemester') {
-    pages.timeline.view.semesterId = idOrNull(ev.target.value);
+  if (ev.target.id === 'timelineRange') {
+    const { value } = ev.target, weeks = value.startsWith('w') && Number(value.slice(1));
+    Object.assign(pages.timeline.view, weeks ? { semesterId: null, weeks } : { semesterId: Number(value) });
     render();
-    const label = $('.todaylab');
-    if (label) $('.scroll').scrollLeft = ev.target.value ? label.offsetLeft - 300 : 0;
+    scrollToToday();
   }
   if (ev.target.id === 'okrSemester') {
     pages.okr.view.semesterId = idOrNull(ev.target.value);
@@ -427,7 +494,7 @@ document.addEventListener('change', (ev) => {
   if (semester) {
     Object.assign(pages.report.view, { from: semester.start, to: semester.end });
     render();
-  }
+  } else if (ev.target.form?.dataset.form === 'range' && ev.target.id !== 'reportSemester') showReport(Object.fromEntries(new FormData(ev.target.form)));
   // Typing a date fires this for every digit, so the field itself is never redrawn.
   if (ev.target.id === 'meetingDate' && ev.target.value >= '2000') {
     send('setMeetingDate', { id: Number(ev.target.dataset.v), date: ev.target.value }, { redraw: false })
@@ -470,7 +537,7 @@ function showPick(track, a, b) {
   ghost.innerHTML = `<span>${fmt(addDays(start, from))}${n > 1 ? ` sampai ${fmt(addDays(start, from + n - 1))}` : ''}</span>`;
   track.append(ghost);
 }
-const trackUnder = (ev) => (ev.target.closest?.('.item') ? null : ev.target.closest?.('.track[data-eng]'));
+const trackUnder = (ev) => (ev.target.closest?.('.bar, .away') ? null : ev.target.closest?.('.track[data-eng]'));
 
 document.addEventListener('pointerdown', (ev) => {
   const track = trackUnder(ev);

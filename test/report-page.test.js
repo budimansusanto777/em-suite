@@ -9,7 +9,7 @@ const row = (html, title) => html.split('<tr>').find((part) => part.includes(tit
 const section = (html, title) => html.split('<section>').find((part) => part.includes(`<h2>${title}</h2>`)) ?? '';
 
 test('ringkasan laporan', () => {
-  assert.equal(heading(renderReport(sampleState(), DEC, TODAY)), '2 dari 6 pekerjaan lewat estimasi. 2 pekerjaan di luar OKR.');
+  assert.equal(heading(renderReport(sampleState(), DEC, TODAY)), '2 dari 6 pekerjaan lewat estimasi, 2 pekerjaan di luar OKR');
 });
 
 test('estimasi dibanding aktual', () => {
@@ -53,8 +53,10 @@ test('jadwal yang masuk rentang', () => {
 });
 
 test('rentang tanpa hasil, terbalik, dan bawaan', () => {
-  assert.equal(heading(renderReport(sampleState(), { from: '2025-01-01', to: '2025-01-31', engineerId: null }, TODAY)), 'Tidak ada pekerjaan di rentang ini.');
+  assert.equal(heading(renderReport(sampleState(), { from: '2025-01-01', to: '2025-01-31', engineerId: null }, TODAY)), 'Tidak ada pekerjaan di rentang ini');
   assert.equal(rangeError({ from: '2026-12-02', to: '2026-12-01' }), 'Tanggal akhir harus setelah tanggal awal.');
+  assert.equal(rangeError({ from: '', to: '2026-12-01' }), 'Isi kedua tanggalnya.');
+  assert.equal(rangeError({ from: '0002-12-01', to: '2026-12-01' }), 'Isi kedua tanggalnya.'); // A year that is still being typed.
   assert.equal(rangeError(DEC), null);
   assert.deepEqual(defaultRange(TODAY), { from: '2026-12-02', to: TODAY });
 });

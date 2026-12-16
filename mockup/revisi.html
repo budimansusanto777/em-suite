@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup revisi tampilan EM-Suite</title>
+<link rel="icon" href="data:,">
+<style>
+/* Sizes: 13, 15, 18, 26. Spacing: multiples of 4. Red means late and nothing else. */
+:root {
+  --bg: #f4f5f5; --surface: #fff; --raised: #eef0ef; --ink: #16211d; --muted: #56625d; --line: rgb(22 33 29 / .12);
+  --okr: #0f5c4d; --done: #a9c4bc; --stop: #2c3733; --wait: #fff; --rest: #ccd3d0; --adhoc: #d39a2d; --away: #66788a; --late: #b93518; --warn: #7d5200;
+  --font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+button, input, select, textarea { font: inherit; color: inherit; }
+button, select, summary, label, input[type=checkbox] { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+h1, h2, h3, p, ul { margin: 0; padding: 0; }
+ul { list-style: none; }
+h1 { font-size: 26px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+h2 { font-size: 18px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+b, th { font-weight: 600; }
+small, .small { font-size: 13px; }
+.muted { color: var(--muted); }
+.late { color: var(--late); font-weight: 600; }
+.warn { color: var(--warn); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 32px; padding: 8px 32px; background: var(--ink); color: #fff; }
+header strong { font-size: 18px; font-weight: 600; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav button { min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent; background: none; color: #c4d0cb; white-space: nowrap; }
+nav button:hover { color: #fff; }
+nav button[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
+main { max-width: 1440px; margin: 0 auto; padding: 32px 32px 64px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-bottom: 24px; }
+.tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.gap { margin-top: 32px; }
+.foot { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--line); }
+
+.btn, select, input:not([type=checkbox]) { min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+select, input:not([type=checkbox]) { padding: 0 12px; border-color: #7d8984; }
+.btn:hover { background: var(--raised); }
+.btn:active { background: #e0e4e2; }
+.btn.main { border-color: var(--okr); background: var(--okr); color: #fff; font-weight: 600; }
+.btn.main:hover { background: #0a4439; }
+.link { min-height: 32px; padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-decoration-color: rgb(22 33 29 / .3); text-underline-offset: 4px; }
+.link:hover { color: var(--okr); text-decoration-color: currentColor; }
+.name { font-weight: 600; text-decoration: none; }
+.name:hover { text-decoration: underline; }
+td .link { margin: -4px 0; }
+.track > .mark::before { display: none; }
+/* One choice out of a few. Quieter than the button that adds something. */
+.seg { display: inline-flex; padding: 4px; border-radius: 8px; background: #e4e8e6; }
+.seg button { min-height: 36px; padding: 0 12px; border: 0; border-radius: 4px; background: none; }
+.seg button:hover { background: rgb(255 255 255 / .6); }
+.seg button[aria-pressed=true] { background: var(--surface); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.menu { position: relative; }
+.menu summary { display: flex; align-items: center; list-style: none; }
+.menu summary::-webkit-details-marker { display: none; }
+.menu ul { position: absolute; right: 0; z-index: 9; width: 200px; margin-top: 4px; padding: 4px; box-shadow: 0 8px 24px rgb(22 33 29 / .12); }
+.menu li button { width: 100%; min-height: 40px; padding: 0 12px; border: 0; border-radius: 4px; background: none; text-align: left; }
+.menu li button:hover { background: var(--raised); }
+
+/* The upright line always means time: today on the timeline, time used on a meter. */
+.mark { position: absolute; width: 2px; margin-left: -1px; background: var(--ink); pointer-events: none; }
+.mark::before { content: ""; position: absolute; top: 0; left: -2px; width: 6px; height: 3px; background: var(--ink); }
+.meter { position: relative; display: block; height: 8px; margin: 8px 0 4px; background: #dfe4e2; }
+.meter > i { display: block; height: 100%; background: var(--okr); }
+.meter .mark { top: -4px; bottom: -4px; }
+
+.s-done { background: var(--done); } .s-going { background: var(--okr); color: #fff; } .s-stop { background: var(--stop); color: #fff; }
+.s-wait { background: var(--wait); box-shadow: inset 0 0 0 1px #7d8984; } .s-rest { background: var(--rest); }
+.st { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.st i, .legend i { flex: none; width: 12px; height: 12px; }
+
+.scroll { overflow-x: auto; }
+.gantt { min-width: 1080px; }
+.row { display: grid; grid-template-columns: 168px 1fr; border-top: 1px solid var(--line); }
+.row.head { border-top: 0; }
+.who { padding: 12px 16px; border-right: 1px solid var(--line); }
+.who small { display: block; color: var(--muted); }
+.track { position: relative; min-height: 72px; background: repeating-linear-gradient(90deg, transparent 0 calc(100%/56*5), #f4f5f5 calc(100%/56*5) calc(100%/56*7)); }
+.head .track { min-height: 64px; background: none; }
+.sem { position: absolute; top: 8px; padding-left: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.week { position: absolute; top: 36px; padding-left: 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.now { position: absolute; top: 36px; z-index: 2; padding: 0 8px; background: var(--ink); color: #fff; font-size: 13px; white-space: nowrap; transform: translateX(-50%); }
+.bar { position: absolute; z-index: 1; height: 44px; padding: 0; border: 0; background: none; text-align: left; }
+.bar span { display: block; width: max-content; height: 24px; font-size: 13px; line-height: 24px; white-space: nowrap; background: rgb(255 255 255 / .85); }
+.bar:hover span { text-decoration: underline; }
+.bar.old span { color: var(--muted); }
+.bar b { display: flex; height: 16px; }
+.hatch { background: repeating-linear-gradient(135deg, var(--late) 0 4px, #f2c9bd 4px 8px); }
+.away { position: absolute; top: 0; bottom: 0; padding: 0 0 4px; border: 0; background: repeating-linear-gradient(45deg, #d5dbe0 0 4px, #eceff1 4px 8px); font-size: 13px; display: flex; align-items: flex-end; justify-content: center; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+
+.alerts li { display: grid; grid-template-columns: minmax(200px, 3fr) minmax(220px, 4fr) minmax(200px, 3fr) 88px; gap: 8px 32px; align-items: center; padding: 16px 20px; border-top: 1px solid var(--line); }
+.alerts li:first-child { border-top: 0; }
+.split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 32px 48px; }
+.stack { display: flex; gap: 2px; margin: 12px 0; }
+.stack i { display: flex; align-items: center; padding-left: 12px; height: 40px; font-style: normal; font-weight: 600; }
+.stack.thin { margin: 0; }
+.stack.thin i { height: 12px; padding: 0; }
+.filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.filters button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border: 1px solid transparent; border-radius: 6px; background: none; }
+.filters button:hover { background: #e4e8e6; }
+.filters button[aria-pressed=true] { border-color: var(--ink); background: var(--surface); }
+.heads li { display: grid; grid-template-columns: 88px 1fr; gap: 12px; align-items: center; padding: 4px 0; }
+
+.wide { overflow-x: auto; }
+table { width: 100%; min-width: 880px; border-collapse: collapse; }
+th, td { padding: 12px 16px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+thead th { border-top: 0; font-size: 13px; color: var(--muted); }
+.g > * { background: var(--raised); vertical-align: middle; }
+.g th { font-size: 15px; }
+.g td:last-child, .acts { text-align: right; white-space: nowrap; }
+.g .link + .link { margin-left: 16px; }
+td.prog { width: 240px; }
+.quiet td { color: var(--muted); padding-top: 8px; padding-bottom: 8px; }
+.quiet .name { font-weight: 400; }
+.result { max-width: 60ch; }
+
+.meet { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 40px; }
+.people { display: grid; gap: 4px; align-content: start; }
+.people button { min-height: 56px; padding: 8px 12px; border: 0; border-radius: 6px; background: none; text-align: left; }
+.people button:hover { background: #e4e8e6; }
+.people button[aria-current] { background: var(--surface); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.people small { display: block; font-weight: 400; color: var(--muted); }
+.task { padding: 20px; border-top: 1px solid var(--line); }
+.task:first-child { border-top: 0; }
+.thead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 40px; margin-top: 12px; }
+.check { display: flex; align-items: flex-start; gap: 12px; padding: 6px 0; }
+.check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--okr); }
+.check input:checked + span { color: var(--muted); text-decoration: line-through; }
+
+.fu li { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr) minmax(0, 2fr) 48px; gap: 4px 24px; align-items: center; padding: 8px 20px; border-top: 1px solid var(--line); }
+.fu h2 { padding: 12px 20px; border-top: 1px solid var(--line); background: var(--raised); font-size: 15px; }
+.fu section:first-child h2 { border-top: 0; border-radius: 8px 8px 0 0; }
+dialog { width: min(560px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 12px; color: var(--ink); }
+dialog::backdrop { background: rgb(22 33 29 / .5); }
+dialog > * + * { margin-top: 12px; }
+.end { display: flex; justify-content: flex-end; }
+
+@media (max-width: 860px) {
+  header, main { padding-left: 16px; padding-right: 16px; }
+  h1 { font-size: 22px; }
+  .split, .meet, .cols { grid-template-columns: minmax(0, 1fr); }
+  .meet { gap: 24px; }
+  .people { display: flex; overflow-x: auto; }
+  .people button { flex: none; }
+  .alerts li { grid-template-columns: minmax(0, 1fr); }
+  .fu li { grid-template-columns: minmax(0, 1fr) auto; }
+  .fu li > :first-child { grid-column: 1 / -1; }
+  .fu li > :not(:first-child):not(:last-child) { grid-column: 1; padding-left: 32px; }
+  .fu li > :last-child { grid-row: 2; grid-column: 2; }
+}
+</style>
+</head>
+<body>
+<header><strong>EM-Suite</strong><nav aria-label="Halaman" id="nav"></nav></header>
+<main id="app"></main>
+<dialog id="dlg" aria-labelledby="dlgT"></dialog>
+<script>
+const TODAY = '2026-12-17', START = '2026-11-30', DAYS = 56;
+const PAGES = { timeline: 'Timeline', okr: 'OKR', dash: 'Dashboard', meet: '1 on 1', follow: 'Follow Up', report: 'Laporan' };
+const STATUS = { done: 'Selesai', going: 'Ongoing', stop: 'Blocked', wait: 'Belum mulai', rest: 'Deprio' };
+const ENG = ['Engineer A', 'Engineer B', 'Engineer C', 'Engineer D'], MEET = ['17 Des', '18 Des', '19 Des', '20 Des'];
+const OKR = [['OKR-1', 'Approval lebih cepat'], ['OKR-2', 'Layanan lebih stabil'], ['OKR-3', 'Notifikasi jatuh tempo']];
+const STEPS = ['Petakan alur', 'Bangun', 'Uji di staging', 'Rilis'];
+const P = [
+  { okr: 0, name: 'Ubah alur approval', eng: 0, from: '2026-12-01', plan: '2026-12-11', to: '2026-12-11', st: 'done', n: 4, est: 9, used: 9, pr: 'High', result: 'Pengajuan kecil tidak lagi lewat dua tahap' },
+  { okr: 0, name: 'Halaman approval', eng: 1, from: '2026-12-07', plan: '2026-12-22', to: '2026-12-25', st: 'going', n: 2, est: 12, used: 9, pr: 'Normal', cond: 'Meleset', why: 'Mundur 3 hari kerja, tergeser Adhoc: Perbaiki laporan harian' },
+  { okr: 1, name: 'Pindah queue', eng: 0, from: '2026-12-14', plan: '2026-12-24', to: '2026-12-24', st: 'going', n: 1, est: 9, used: 4, pr: 'High' },
+  { okr: 1, name: 'Alert database', eng: 2, from: '2026-12-03', plan: '2026-12-10', to: '2026-12-10', st: 'done', n: 4, est: 6, used: 6, pr: 'Normal', result: '' },
+  { okr: 2, name: 'Jadwal pengiriman', eng: 3, from: '2026-12-08', plan: '2026-12-18', to: '2026-12-18', st: 'stop', since: '2026-12-15', n: 1, est: 9, used: 8, pr: 'Normal', cond: 'Tertinggal', why: 'Blocked sejak 15 Des: Menunggu vendor SMS' },
+  { okr: 2, name: 'Template pesan', eng: 2, from: '2026-12-14', plan: '2026-12-23', to: '2026-12-23', st: 'going', n: 1, est: 8, used: 4, pr: 'Normal', cond: 'Tertinggal', why: 'Baru 1 dari 4 langkah, waktunya sudah setengah' },
+  { okr: 2, name: 'Laporan pengiriman', eng: 3, from: '2026-12-21', plan: '2026-12-30', to: '2026-12-30', st: 'wait', n: 0, est: 8, used: 0, pr: 'Low' },
+].map((p, id) => ({ ...p, id, ticks: STEPS.map((_, i) => i < p.n) }));
+const ADHOC = { name: 'Perbaiki laporan harian', eng: 1, from: '2026-12-15', to: '2026-12-17' }, LEAVE = { eng: 2, from: '2026-12-24', to: '2026-12-25' };
+const F = [
+  { text: 'Tanya kepastian scope', to: 'PM', due: '2026-12-15', project: 'Halaman approval' },
+  { text: 'Minta akses monitoring', to: 'Tim Infra', due: TODAY, project: 'Pindah queue' },
+  { text: 'Kirim rencana semester depan', to: 'Head of Engineering', due: '2026-12-18' },
+  { text: 'Pastikan jadwal rilis', to: 'Tim Infra', due: '2026-12-23', project: 'Pindah queue' },
+  { text: 'Tulis dokumen rollback', to: 'Engineer A', from: 'Dari 1 on 1 10 Des' },
+  { text: 'Konfirmasi siapa yang menyetujui alur baru', to: 'PM', due: '2026-12-03', project: 'Ubah alur approval', done: true },
+].map((f, id) => ({ done: false, ...f, id }));
+const view = { page: 'timeline', filter: '', eng: 0, status: 'open', group: 'due', who: '', outcome: {}, just: new Set() };
+
+const $ = (s) => document.querySelector(s), dlg = $('#dlg');
+const fmt = (d) => new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d));
+const diff = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+const at = (d) => diff(START, d) / DAYS * 100;
+const max = (a, b) => (a > b ? a : b);
+const pct = (p) => Math.round(p.ticks.filter(Boolean).length / 4 * 100), time = (p) => Math.round(p.used / p.est * 100);
+const total = (list) => Math.round(list.reduce((n, p) => n + pct(p), 0) / list.length);
+const mark = (s) => `<span class="st"><i class="s-${s}"></i>${STATUS[s]}</span>`;
+const tone = (c) => (c ? `<span class="${c === 'Meleset' ? 'late' : 'warn'}">${c}</span>` : '');
+const meter = (value, used) => `<span class="meter" aria-hidden="true"><i style="width:${value}%"></i>${used === undefined ? '' : `<span class="mark" style="left:${Math.min(used, 100)}%"></span>`}</span>`;
+const progress = (p) => `${meter(pct(p), time(p))}<small class="num muted">Progress ${pct(p)}%, waktu ${time(p)}%</small>`;
+const name = (p, full) => `<button class="link name" data-act="detail" data-v="${p.id}">${full ? `${OKR[p.okr][0]}: ` : ''}${p.name}</button>`;
+const add = (text) => `<button class="btn main" data-act="form" data-v="${text}">${text}</button>`;
+const seg = (key, label, pairs) => `<div class="seg" role="group" aria-label="${label}">${pairs.map(([v, t]) => `<button data-act="set" data-k="${key}" data-v="${v}" aria-pressed="${view[key] === v}">${t}</button>`).join('')}</div>`;
+const semester = '<select aria-label="Semester"><option>Semester 2 2026</option></select>';
+
+function timeline() {
+  const bar = (p, lane) => {
+    const end = p.st === 'done' ? p.to : max(p.to, TODAY), days = diff(p.from, end) + 1, part = (n, c) => (n > 0 ? `<i class="${c}" style="width:${n / days * 100}%"></i>` : '');
+    const stop = p.st === 'stop' ? diff(p.since, p.plan) + 1 : 0, plan = diff(p.from, p.plan) + 1;
+    return `<button class="bar${p.st === 'done' ? ' old' : ''}" data-act="detail" data-v="${p.id}" style="left:${at(p.from)}%;width:${days / DAYS * 100}%;top:${8 + lane * 48}px"><span>${OKR[p.okr][0]}: ${p.name}${p.st === 'stop' ? ', blocked' : ''}</span><b>${part(plan - stop, `s-${p.st === 'stop' ? 'going' : p.st}`)}${part(stop, 's-stop')}${part(days - plan, 'hatch')}</b></button>`;
+  };
+  const rows = ENG.map((e, i) => {
+    const mine = P.filter((p) => p.eng === i).sort((a, b) => a.from.localeCompare(b.from));
+    const extra = i === ADHOC.eng ? `<div class="bar" style="left:${at(ADHOC.from)}%;width:${3 / DAYS * 100}%;top:56px"><span>Adhoc: ${ADHOC.name}</span><b><i style="width:100%;background:var(--adhoc)"></i></b></div>` : '';
+    const off = i === LEAVE.eng ? `<div class="away" style="left:${at(LEAVE.from)}%;width:${2 / DAYS * 100}%">Cuti</div>` : '';
+    return `<div class="row"><div class="who"><button class="link name" data-act="person" data-v="${i}">${e}</button><small>1 on 1 ${MEET[i]}</small></div>
+      <div class="track" style="min-height:108px">${off}<span class="mark" style="left:${at(TODAY)}%;top:0;bottom:0"></span>${mine.map(bar).join('')}${extra}</div></div>`;
+  }).join('');
+  const weeks = Array.from({ length: 8 }, (_, n) => new Date(Date.parse(START) + n * 7 * 864e5).toISOString().slice(0, 10)).filter((d) => Math.abs(diff(d, TODAY)) > 3);
+  return `<div class="top"><h1>1 pekerjaan meleset, 2 tertinggal</h1><div class="tools"><select aria-label="Rentang"><option>8 minggu sekitar hari ini</option></select>
+      <details class="menu"><summary class="btn">Kelola</summary><ul class="panel">${['Engineer', 'Semester', 'Jenis jadwal'].map((t) => `<li><button data-act="form" data-v="Kelola ${t.toLowerCase()}">${t}</button></li>`).join('')}</ul></details>${add('Tambah jadwal')}</div></div>
+    <div class="panel scroll" tabindex="0" role="region" aria-label="Timeline per engineer"><div class="gantt"><div class="row head"><div class="who"></div><div class="track"><span class="sem" style="left:0">Semester 2 2026</span><span class="sem" style="left:${at('2027-01-01')}%">Semester 1 2027</span>
+      ${weeks.map((d) => `<span class="week" style="left:${at(d)}%">${fmt(d)}</span>`).join('')}<span class="now" style="left:${at(TODAY)}%">Hari ini</span></div></div>${rows}</div></div>
+    <div class="legend"><span><i class="s-going"></i>OKR berjalan</span><span><i class="s-done"></i>Selesai</span><span><i class="s-stop"></i>Blocked</span><span><i class="s-wait"></i>Belum mulai</span><span><i class="hatch"></i>Lewat dari rencana awal</span><span><i style="background:var(--adhoc)"></i>Adhoc</span><span><i style="background:#d5dbe0"></i>Cuti</span></div>`;
+}
+
+function okr() {
+  const row = (p) => (p.st === 'done'
+    ? `<tr class="quiet"><td>${name(p)}${p.result ? `<p class="small result">${p.result}</p>` : ''}</td><td>${ENG[p.eng]}</td><td>${p.pr}</td><td></td><td>Selesai ${fmt(p.to)}</td><td>Selesai</td><td class="acts">${p.result ? '' : `<button class="link" data-act="form" data-v="Isi hasil">Isi hasil</button>`}</td></tr>`
+    : `<tr><td>${name(p)}</td><td>${ENG[p.eng]}</td><td class="${p.pr === 'High' ? '' : 'muted'}">${p.pr === 'High' ? '<b>High</b>' : p.pr}</td><td class="prog">${p.st === 'wait' ? '<span class="muted">Belum mulai</span>' : progress(p)}</td><td>${fmt(p.to)}</td><td>${tone(p.cond) || (p.st === 'wait' ? '<span class="muted">Belum mulai</span>' : 'Sesuai')}</td><td></td></tr>`);
+  const group = ([code, title], i) => {
+    const mine = P.filter((p) => p.okr === i), cond = mine.find((p) => p.cond)?.cond, open = mine.filter((p) => p.st !== 'done');
+    return `<tbody><tr class="g"><th scope="rowgroup" colspan="3">${code} ${title}</th><td class="prog"><b class="num">${total(mine)}%</b>${meter(total(mine))}</td><td>${fmt(mine.map((p) => p.to).sort().at(-1))}</td><td>${tone(cond) || 'Sesuai'}</td><td><button class="link" data-act="form" data-v="Tambah project">Tambah project</button><button class="link" data-act="form" data-v="Ubah ${code}">Ubah</button></td></tr>
+      ${[...open, ...mine.filter((p) => p.st === 'done')].map(row).join('')}</tbody>`;
+  };
+  return `<div class="top"><h1>1 OKR meleset, 1 tertinggal</h1><div class="tools">${semester}${add('Tambah OKR')}</div></div>
+    <div class="panel wide" tabindex="0" role="region" aria-label="Progress OKR"><table><thead><tr><th>OKR dan project</th><th>Engineer</th><th>Priority</th><th>Progress dan waktu</th><th>Target</th><th>Kondisi</th><th></th></tr></thead>${OKR.map(group).join('')}</table></div>
+    <p class="small muted" style="margin-top:12px">Garis tegak menandai waktu terpakai. Kalau garisnya jauh di kanan bar, project tertinggal</p>`;
+}
+
+function dash() {
+  const count = (s, list = P) => list.filter((p) => p.st === s).length, shown = P.filter((p) => !view.filter || p.st === view.filter);
+  const stack = (list, cls, width = 100) => `<div class="stack ${cls}" style="width:${width}%" aria-hidden="true">${Object.keys(STATUS).filter((s) => count(s, list)).map((s) => `<i class="s-${s}" style="flex:${count(s, list)}">${cls ? '' : count(s, list)}</i>`).join('')}</div>`;
+  return `<div class="top"><h1>Progress ${total(P)}%, 3 project perlu perhatian</h1><div class="tools">${semester}<select aria-label="Engineer"><option>Semua engineer</option></select></div></div>
+    <ul class="panel alerts">${P.filter((p) => p.cond).map((p) => `<li><div>${name(p, true)}<br><small class="muted">${ENG[p.eng]}, target ${fmt(p.to)}</small></div><p>${p.why}</p><div>${progress(p)}</div>${tone(p.cond)}</li>`).join('')}</ul>
+    <div class="split gap"><section><h2>${P.length} project menurut status</h2>${stack(P, '')}
+        <div class="filters" role="group" aria-label="Saring menurut status">${Object.keys(STATUS).map((s) => `<button data-act="filter" data-v="${s}" aria-pressed="${view.filter === s}">${mark(s)}<b class="num">${count(s)}</b></button>`).join('')}</div></section>
+      <section><h2>Per engineer</h2><ul class="heads" style="margin-top:8px">${ENG.map((e, i) => { const mine = P.filter((p) => p.eng === i); return `<li><span>${e}</span>${stack(mine, 'thin', mine.length * 40)}</li>`; }).join('')}</ul></section></div>
+    <div class="panel wide gap" tabindex="0" role="region" aria-label="Daftar project"><table><thead><tr><th>Project</th><th>Engineer</th><th>Status</th><th>Progress dan waktu</th><th>Target</th><th>Kondisi</th></tr></thead><tbody>
+      ${shown.map((p) => `<tr class="${p.st === 'done' ? 'quiet' : ''}"><td>${name(p, true)}</td><td>${ENG[p.eng]}</td><td>${mark(p.st)}</td><td class="prog">${['done', 'wait'].includes(p.st) ? '' : progress(p)}</td><td>${fmt(p.to)}</td><td>${tone(p.cond)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Tidak ada project dengan status ini</td></tr>'}</tbody></table></div>`;
+}
+
+function meet() {
+  const mine = P.filter((p) => p.eng === view.eng && p.st !== 'done'), done = P.filter((p) => p.eng === view.eng && p.st === 'done'), said = mine.filter((p) => view.outcome[p.id]).length;
+  return `<div class="meet"><div class="people" role="group" aria-label="Pilih engineer">${ENG.map((e, i) => `<button data-act="person" data-v="${i}"${i === view.eng ? ' aria-current="true"' : ''}>${e}<small>${MEET[i]}</small></button>`).join('')}</div>
+    <div><div class="top"><div><h1>1 on 1 ${ENG[view.eng]}</h1><p class="muted">${said} dari ${mine.length} pekerjaan sudah dibahas</p></div><input type="date" aria-label="Tanggal pertemuan" value="2026-12-${17 + view.eng}"></div>
+    <div class="panel">${mine.map((p) => `<article class="task"><div class="thead"><div><h2>${name(p, true)}</h2><p class="muted">${mark(p.st)}. Target ${fmt(p.to)}${p.cond ? `. ${tone(p.cond)}` : ''}</p></div>
+        <div class="seg" role="group" aria-label="Hasil bahasan ${p.name}">${['Sesuai', 'Meleset', 'Selesai'].map((o) => `<button data-act="outcome" data-k="${p.id}" data-v="${o}" aria-pressed="${view.outcome[p.id] === o}">${o}</button>`).join('')}</div></div>
+      <div class="cols"><div>${progress(p)}${p.why ? `<p style="margin-top:8px">${p.why}</p>` : ''}</div><ul>${STEPS.map((s, i) => `<li><label class="check"><input type="checkbox" data-act="step" data-k="${p.id}" data-v="${i}"${p.ticks[i] ? ' checked' : ''}><span>${s}</span></label></li>`).join('')}</ul></div></article>`).join('')}</div>
+    ${done.length ? `<h2 class="gap">Selesai sejak 1 on 1 terakhir</h2><p style="margin-top:8px">${done.map((p) => `${name(p, true)} <span class="muted">${fmt(p.to)}</span>`).join('<br>')}</p>` : ''}
+    <p class="small muted gap">Action item, catatan, dan riwayat pertemuan tidak berubah, jadi tidak digambar di sini</p></div></div>`;
+}
+
+function follow() {
+  const open = view.status === 'open', list = F.filter((f) => (f.done !== open || view.just.has(f.id)) && (!view.who || f.to === view.who)), people = [...new Set(F.map((f) => f.to))].sort();
+  const groups = !open ? [['Sudah selesai', list]] : view.group === 'who' ? people.map((n) => [n, list.filter((f) => f.to === n)])
+    : [['Lewat tenggat', (f) => f.due < TODAY], ['Hari ini', (f) => f.due === TODAY], ['Minggu ini', (f) => f.due > TODAY && f.due <= '2026-12-20'], ['Nanti', (f) => f.due > '2026-12-20'], ['Tanpa tenggat', (f) => !f.due]].map(([n, t]) => [n, list.filter(t)]);
+  const late = F.filter((f) => !f.done && f.due < TODAY).length, now = F.filter((f) => !f.done && f.due === TODAY).length;
+  return `<div class="top"><h1>${late} lewat tenggat, ${now} untuk hari ini</h1>${add('Tambah follow up')}</div>
+    <div class="tools" style="margin-bottom:16px">${seg('status', 'Status', [['open', 'Terbuka'], ['done', 'Selesai']])}${open ? seg('group', 'Kelompokkan', [['due', 'Per tenggat'], ['who', 'Per orang']]) : ''}
+      <select id="who" aria-label="Untuk siapa"><option value="">Semua orang</option>${people.map((n) => `<option${n === view.who ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+    <div class="panel fu">${groups.filter(([, l]) => l.length).map(([n, l]) => `<section><h2${n === 'Lewat tenggat' ? ' class="late"' : ''}>${n}</h2><ul>${l.map((f) => `<li><label class="check"><input type="checkbox" data-act="tick" data-v="${f.id}"${f.done ? ' checked' : ''}><span>${f.text}</span></label>
+      <span>${f.to}</span><span class="muted">${f.project ?? f.from ?? ''}</span><span class="${!f.done && f.due < TODAY ? 'late' : ''}">${f.due ? fmt(f.due) : ''}</span><button class="link" data-act="form" data-v="Ubah follow up" aria-label="Ubah: ${f.text}">Ubah</button></li>`).join('')}</ul></section>`).join('') || '<p class="muted" style="padding:20px">Tidak ada yang cocok</p>'}</div>`;
+}
+
+function report() {
+  return `<div class="top"><h1>Tidak ada yang lewat estimasi, 1 pekerjaan di luar OKR</h1><div class="tools"><input type="date" aria-label="Dari" value="2026-12-04"><input type="date" aria-label="Sampai" value="2026-12-17"><select aria-label="Engineer"><option>Semua engineer</option></select></div></div>
+    <div class="panel wide" tabindex="0" role="region" aria-label="Estimasi dan aktual"><table><thead><tr><th>Pekerjaan</th><th>Estimasi</th><th>Aktual</th><th>Selisih</th><th>Status</th></tr></thead>${ENG.map((e, i) => `<tbody><tr class="g"><th scope="rowgroup" colspan="5">${e}</th></tr>${P.filter((p) => p.eng === i && p.st !== 'wait').map((p) => `<tr><td>${name(p, true)}</td><td class="num">${p.est} hari</td><td class="num">${p.used} hari</td><td>${p.st === 'done' ? 'Tepat' : '<span class="muted">Masih dalam estimasi</span>'}</td><td>${mark(p.st)}</td></tr>`).join('')}${i === ADHOC.eng ? `<tr><td><b>Adhoc: ${ADHOC.name}</b></td><td class="num">3 hari</td><td class="num">3 hari</td><td><span class="muted">Masih dalam estimasi</span></td><td>${mark('going')}</td></tr>` : ''}</tbody>`).join('')}</table></div>
+    <h2 class="gap">Hasil project</h2><ul class="panel alerts" style="margin-top:12px">${P.filter((p) => p.st === 'done').map((p) => `<li><div>${name(p, true)}<br><small class="muted">${ENG[p.eng]}</small></div><p class="${p.result ? '' : 'muted'}">${p.result || 'Hasil belum diisi'}</p><span class="muted">Selesai ${fmt(p.to)}</span><button class="link" data-act="form" data-v="${p.result ? 'Ubah' : 'Isi'} hasil">${p.result ? 'Ubah' : 'Isi'} hasil</button></li>`).join('')}</ul>`;
+}
+
+const draw = { timeline, okr, dash, meet, follow, report };
+function render(el) {
+  $('#nav').innerHTML = Object.entries(PAGES).map(([k, n]) => `<button data-act="page" data-v="${k}"${k === view.page ? ' aria-current="page"' : ''}>${n}</button>`).join('');
+  $('#app').innerHTML = `${draw[view.page]()}<p class="foot small muted">Mockup dengan data contoh, hari ini 17 Des 2026. Pilihan semester, rentang, engineer, dan tanggal hanya gambar</p>`;
+  if (el?.dataset) $(`[data-act="${el.dataset.act}"]${el.dataset.k ? `[data-k="${el.dataset.k}"]` : ''}[data-v="${el.dataset.v}"]`)?.focus({ preventScroll: true });
+}
+function show(html) { dlg.innerHTML = `${html}<div class="end"><button class="btn" data-act="close">Tutup</button></div>`; if (!dlg.open) dlg.showModal(); }
+const go = (page) => { view.page = page; view.just.clear(); };
+const actions = {
+  page: (v) => go(v),
+  person: (v) => { view.eng = Number(v); go('meet'); },
+  filter: (v) => { view.filter = view.filter === v ? '' : v; },
+  set: (v, k) => { view[k] = v; view.just.clear(); },
+  outcome: (v, k) => { view.outcome[k] = view.outcome[k] === v ? '' : v; },
+  step: (v, k) => { P[k].ticks[v] = !P[k].ticks[v]; },
+  tick: (v) => { F[v].done = !F[v].done; view.just.add(Number(v)); },
+};
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-act]'); if (!el) return;
+  const { act, v, k } = el.dataset;
+  if (act === 'close') return dlg.close();
+  if (act === 'form') return show(`<h2 id="dlgT">${v}</h2><p>Form ini sama seperti di aplikasi sekarang, jadi tidak digambar di mockup.</p>`);
+  if (act === 'detail') { const p = P[v]; return show(`<h2 id="dlgT">${OKR[p.okr][0]}: ${p.name}</h2><p>${ENG[p.eng]}, ${fmt(p.from)} sampai ${fmt(p.to)}</p><p>${mark(p.st)}${p.cond ? `, ${tone(p.cond)}` : ''}</p>${p.why ? `<p>${p.why}</p>` : ''}<div>${progress(p)}</div>`); }
+  actions[act](v, k);
+  render(el);
+});
+document.addEventListener('change', (ev) => { if (ev.target.id === 'who') { view.who = ev.target.value; render(); $('#who').focus(); } });
+render();
+</script>
+</body>
+</html>

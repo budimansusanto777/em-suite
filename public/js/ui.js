@@ -22,11 +22,23 @@ export const projectsOf = (state, okr) => state.items.filter((i) => i.okrId === 
 export const semesterOf = (state, item) => byId(state.semesters, byId(state.okrs, item.okrId)?.semesterId) ?? null;
 export const openMeeting = (state, engineerId) => state.meetings.find((m) => m.engineerId === engineerId && !m.closed);
 
-const STATUS_CLASS = { Selesai: 'st-done', Ongoing: 'st-going', Blocked: 'st-blocked', 'Belum mulai': 'st-wait', Deprio: 'st-deprio' };
+/** A page title from its parts, without the empty ones. */
+export function headline(parts, fallback = '') {
+  const text = parts.filter(Boolean).join(', ') || fallback;
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Conditions that need attention, worst first. */
+export const ALERTS = ['Meleset', 'Tertinggal'];
+
+/** Only lateness is red. Lagging work is not late yet, so it is bold. */
+export const conditionText = (text) => (text === 'Meleset' ? `<span class="late">${text}</span>` : text === 'Tertinggal' ? `<b>${text}</b>` : text);
+
+const STATUS_CLASS = { Selesai: 's-done', Ongoing: 's-going', Blocked: 's-stop', 'Belum mulai': 's-wait', Deprio: 's-rest' };
 export const statusClass = (status) => STATUS_CLASS[status];
 
-/** A colour mark with the status name next to it. */
-export const statusMark = (status) => `<span class="st"><i class="${statusClass(status)}"></i>${status}</span>`;
+/** A pattern mark with the status name next to it. */
+export const statusMark = (status) => `<span class="st"><i class="key ${statusClass(status)}"></i>${status}</span>`;
 
 /** Status with its reason, and a button to change it while the work is open. */
 export function statusLine(item, today) {
@@ -55,24 +67,17 @@ export function statusText(state, item, today) {
   const semester = semesterOf(state, item);
   if (exceedsSemester(item, semester)) out.push(`<span class="late">Lewat akhir ${esc(semester.name)}</span>`);
   const away = awayRanges(state, item.engineerId);
-  if (condition(item, today, away) === 'Tertinggal') out.push('<span class="warn">Tertinggal dari waktu</span>');
+  if (condition(item, today, away) === 'Tertinggal') out.push('<b>Tertinggal dari waktu</b>');
   const paused = pauses(item), cut = workdays(item.start, item.currentEnd, paused) - workdays(item.start, item.currentEnd, [...paused, ...away]) - leave;
   if (cut > 0) out.push(`<span>Terpotong ${cut} hari kerja karena tidak tersedia</span>`);
   return out.join(', ') || '<span class="muted">Sesuai rencana</span>';
-}
-
-/** A bar for progress with a tick at the share of time used. The numbers are always written next to it. */
-export function meter(value, used) {
-  if (value === null) return '';
-  const tick = used === undefined ? '' : `<u style="left:${Math.min(used, 100)}%"></u>`;
-  return `<span class="meter" aria-hidden="true"><i style="width:${value}%"></i>${tick}</span>`;
 }
 
 export function progressLine(state, item, today) {
   if (isAway(state, item)) return '';
   const value = progress(item), used = usedPercent(item, today, awayRanges(state, item.engineerId));
   if (value === null) return '<p>Belum ada checklist, progress tidak bisa dihitung</p>';
-  return `<p>Progress ${value}%, waktu terpakai ${used}%</p>${meter(value, used)}`;
+  return `<p>Progress ${value}%, waktu terpakai ${used}%</p>`;
 }
 
 export const stepCount = (item) => `${item.steps.filter((s) => s.done).length} dari ${item.steps.length}`;
@@ -106,7 +111,7 @@ export function allFollowUps(state) {
 
 export const followPeople = (list) => [...new Set(list.map((f) => f.person))].sort((a, b) => a.localeCompare(b, 'id'));
 
-function dueText(f, today) {
+export function dueText(f, today) {
   if (f.done) return f.doneIn ? `Selesai di 1 on 1 ${fmt(f.doneIn.date)}` : `Selesai ${fmt(f.doneOn)}`;
   if (!f.due) return '<span class="muted">Tanpa tenggat</span>';
   if (f.due === today) return '<b>Hari ini</b>';
@@ -115,14 +120,14 @@ function dueText(f, today) {
   return `${fmt(f.due)}<br><span class="late">${days ? `Lewat ${days} hari kerja` : 'Lewat tenggat'}</span>`;
 }
 
-/** One line of a follow up list. `person` adds who it is for, and `edit` the project and the button to change it. */
-export function followRow(state, f, today, { person, edit }) {
+/** A follow up with its checkbox. `person` adds who it is for, and `project` the project it belongs to. */
+export function followCheck(state, f, { person, project }) {
   const item = byId(state.items, f.itemId);
-  const about = [person && `Untuk ${esc(f.person)}`, edit && item && `Project ${esc(item.title)}`, f.from && `Dari 1 on 1 ${fmt(f.from.date)}`].filter(Boolean).join('. ');
-  return `<li><label class="check"><input type="checkbox" data-act="tickFollow" data-v="${f.key}"${f.done ? ' checked' : ''}${f.locked ? ' disabled' : ''}><span>${esc(f.text)}${about ? `<small>${about}</small>` : ''}</span></label>
-    <span class="due">${dueText(f, today)}</span>${edit && !f.locked ? `<button class="link" data-act="editFollow" data-v="${f.key}" aria-label="Ubah: ${esc(f.text)}">Ubah</button>` : ''}</li>`;
+  const about = [person && `Untuk ${esc(f.person)}`, project && item && `Project ${esc(item.title)}`, f.from && `Dari 1 on 1 ${fmt(f.from.date)}`].filter(Boolean).join('. ');
+  return `<label class="check"><input type="checkbox" data-act="tickFollow" data-v="${f.key}"${f.done ? ' checked' : ''}${f.locked ? ' disabled' : ''}><span>${esc(f.text)}${about ? `<small>${about}</small>` : ''}</span></label>`;
 }
 
 /** Shown instead of a page that needs at least one active engineer. */
-export const noEngineers = (state) => `<div class="empty"><h1>${state.engineers.length ? 'Semua engineer nonaktif. Aktifkan salah satu untuk mulai.' : 'Belum ada engineer. Tambah engineer untuk mulai.'}</h1>
+export const noEngineers = (state) => `<div class="blank"><h1>${state.engineers.length ? 'Semua engineer nonaktif' : 'Belum ada engineer'}</h1>
+  <p>${state.engineers.length ? 'Aktifkan salah satu untuk mulai' : 'Tambah engineer dulu, lalu isi jadwalnya di Timeline'}</p>
   <button class="btn main" data-act="engineers">Kelola engineer</button></div>`;

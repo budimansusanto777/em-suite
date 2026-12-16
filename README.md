@@ -16,10 +16,20 @@ Buka http://localhost:4817. Tekan `Ctrl+C` di terminal untuk berhenti.
 
 ## Pertama kali
 
-1. Di Timeline, buka **Kelola engineer** dan isi nama serta tanggal 1 on 1 pertamanya.
-2. Buka **Kelola semester** dan isi tanggal mulai serta akhirnya.
+1. Di Timeline, buka menu **Kelola**, pilih **Engineer**, lalu isi nama serta tanggal 1 on 1 pertamanya.
+2. Di menu yang sama, pilih **Semester** dan isi tanggal mulai serta akhirnya.
 3. Di halaman OKR, tambah OKR satu per satu. Kode OKR tidak boleh sama, termasuk di semester lain.
 4. Jadwalkan project: klik atau tarik tanggal di baris engineer, atau pilih **Tambah project** di halaman OKR. Satu OKR bisa punya beberapa project dengan engineer berbeda.
+
+## Membaca batang
+
+Batang jadwal dibaca dengan cara yang sama di semua halaman. Garis tebal tegak adalah hari ini, dan kolom abu-abu adalah akhir pekan.
+
+- Isi batang adalah progress, bukan tanggal. Kalau isinya berhenti jauh sebelum garis hari ini, project itu tertinggal.
+- Arsir merah adalah hari yang lewat dari rencana awal. Arsir abu-abu tegak adalah mundur karena cuti atau deprio.
+- Arsir hitam berarti blocked, garis putus-putus berarti deprio, dan warna pudar berarti selesai.
+
+Tombol **Mode gelap** di kanan atas mengganti tema. Pilihannya diingat di browser itu.
 
 ## Setiap minggu
 
@@ -35,7 +45,7 @@ Adhoc dan cuti ditambahkan dari Timeline. Kalau menggeser project, pilih project
 
 ## Priority project
 
-Setiap project punya priority **High**, **Normal**, atau **Low**. Bawaannya Normal. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Priority tidak memengaruhi progress atau kondisi.
+Setiap project punya priority **High**, **Normal**, atau **Low**. Bawaannya Normal. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Di halaman OKR, project yang sudah selesai selalu paling bawah. Priority tidak memengaruhi progress atau kondisi.
 
 ## Status project
 
@@ -60,7 +70,11 @@ Saat menandai project selesai, isi **Hasil** dengan apa yang berubah setelah pro
 
 ## Dashboard
 
-Dashboard merangkum project OKR per semester dan per engineer. Adhoc tidak ikut dihitung. Klik potongan grafik, batang, atau tombol jumlahnya untuk menyaring daftar di bawahnya.
+Dashboard merangkum project OKR per semester dan per engineer. Adhoc tidak ikut dihitung. Project yang perlu perhatian tampil paling atas beserta sebabnya. Klik tombol status, misalnya **Blocked**, untuk menyaring daftar semua project di bawahnya. Klik sekali lagi untuk melepas saringannya.
+
+## Laporan
+
+Laporan langsung berubah saat semester, tanggal, atau engineer diganti.
 
 ## Arti kondisi
 
