@@ -202,6 +202,7 @@ td { height: 52px; }
 th.num, td.num { text-align: right; }
 thead th { border-top: 0; background: var(--band); font-size: 13px; font-weight: 400; color: var(--muted); }
 tbody th, tbody tr:has(th) td { height: 44px; background: var(--band); }
+.tally { margin-left: 12px; font-size: 13px; font-weight: 400; font-variant-numeric: tabular-nums; color: var(--muted); }
 td small, th small { display: block; font-weight: 400; color: var(--muted); }
 td small { max-width: 40ch; overflow-wrap: anywhere; }
 

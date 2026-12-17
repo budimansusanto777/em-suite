@@ -20,6 +20,10 @@ export function reportRows(state, { from, to, engineerId }, today) {
 }
 
 const nameOf = (state, item) => esc(byId(state.engineers, item.engineerId).name);
+function doneText(items) {
+  const done = items.filter((i) => i.doneOn).length;
+  return `${done} / ${items.length} selesai, ${Math.round(done / items.length * 100)}%`;
+}
 const list = (items, line) => (items.length ? `<ul class="list">${items.map(line).join('')}</ul>` : '<p class="muted">Tidak ada</p>');
 
 /** Without dates in `view` the report runs to today, also when the page stays open overnight. */
@@ -63,7 +67,7 @@ export function renderReport(state, chosen, today) {
       <label class="f">Dari<input type="date" name="from" value="${view.from}" required></label><label class="f">Sampai<input type="date" name="to" value="${view.to}" required></label>
       <label class="f">Engineer<select name="engineerId"><option value="">Semua engineer</option>${opts(state.engineers.map((e) => [e.id, e.name]), view.engineerId)}</select></label><p class="late" id="rangeError" role="alert" hidden></p></form></div>
     <div id="results">${work.length ? `<div class="wide" tabindex="0" role="region" aria-label="Estimasi dan aktual"><table><thead><tr><th>Pekerjaan</th><th class="num">Estimasi</th><th class="num">Aktual</th><th>Selisih</th><th>Status</th><th class="num">Progress</th></tr></thead>
-      ${groups.map(([e, items]) => `<tbody><tr><th scope="rowgroup" colspan="6">${esc(e.name)}</th></tr>${items.map(row).join('')}</tbody>`).join('')}</table></div>
+      ${groups.map(([e, items]) => `<tbody><tr><th scope="rowgroup" colspan="6">${esc(e.name)} <span class="tally">${doneText(items)}</span></th></tr>${items.map(row).join('')}</tbody>`).join('')}</table></div>
       <p class="hint">Dihitung dalam hari kerja, tidak termasuk cuti dan masa deprio. Pekerjaan yang hanya sebagian masuk rentang tetap dihitung penuh.</p>` : '<p class="muted">Ubah tanggalnya atau pilih semua engineer</p>'}
     <section><h2>Hasil project</h2>${list(finished, resultRow)}</section>
     <section><h2>Tambahan di luar OKR</h2>${list(extra, extraRow)}</section>

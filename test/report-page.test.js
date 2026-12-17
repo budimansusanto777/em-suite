@@ -12,6 +12,15 @@ test('ringkasan laporan', () => {
   assert.equal(heading(renderReport(sampleState(), DEC, TODAY)), '2 dari 6 pekerjaan lewat estimasi, 2 pekerjaan di luar OKR');
 });
 
+test('baris engineer menyebut jumlah dan persen pekerjaan yang selesai', () => {
+  const s = sampleState(), engineer = (name) => row(renderReport(s, DEC, TODAY), `rowgroup" colspan="6">${name}`).split('</tr>')[0];
+  const own = s.items.filter((i) => [1, 2, 6].includes(i.id));
+  own.forEach((i, at) => { i.engineerId = 1; i.doneOn = at < 2 ? '2026-12-11' : null; });
+  s.items.filter((i) => !own.includes(i)).forEach((i) => { i.engineerId = 2; i.doneOn = null; });
+  assert.match(engineer('Engineer A'), /2 \/ 3 selesai, 67%/);
+  assert.match(engineer('Engineer B'), /0 \/ 3 selesai, 0%/);
+});
+
 test('estimasi dibanding aktual', () => {
   const html = renderReport(sampleState(), DEC, TODAY);
   assert.match(row(html, 'Ubah alur approval'), /9 hari.*11 hari.*sampai hari ini.*Lebih 2 hari.*Berjalan, target 18 Des.*50%.*2 dari 4 langkah/s);
