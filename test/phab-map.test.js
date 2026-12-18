@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mapPhab } from '../shared/phab.js';
+import { openDb } from '../server/db.js';
+import { readState } from '../server/state.js';
+
+const A = 'PHID-USER-a';
+const B = 'PHID-USER-b';
+let n = 0;
+const task = (id, o = {}) => ({
+  id, title: `Task ${id}`, status: 'open', statusName: 'Open', open: true, ownerPhid: null,
+  createdOn: `2026-12-0${1 + (n++ % 5)}T03:00:00.000Z`, modifiedOn: '2026-12-10T03:00:00.000Z', closedOn: null, ...o,
+});
+const resolved = (id, o) => task(id, { status: 'resolved', statusName: 'Resolved', open: false, closedOn: '2026-12-12T03:00:00.000Z', ...o });
+const leaf = (taskId) => ({ epicId: 1000, taskId, depth: 1, leaf: true });
+
+function world(o = {}) {
+  return {
+    engineers: [{ id: 1, phid: A }, { id: 2, phid: B }],
+    items: [{ id: 1, engineerId: 1, typeId: 1, okrId: 1, phabTask: 'T1000', phabChecklist: 'epic', doneOn: null, steps: [] }],
+    tasks: [task(1000), resolved(1001, { ownerPhid: A }), task(1002, { ownerPhid: A, modifiedOn: '2026-12-14T03:00:00.000Z' }), task(1003, { ownerPhid: A }), task(1004, { ownerPhid: B })],
+    subtasks: [leaf(1001), leaf(1002), { epicId: 1000, taskId: 1003, depth: 1, leaf: false }, leaf(1004)],
+    pins: [], hidden: [], doneStatuses: ['resolved'], ...o,
+  };
+}
+const ids = (steps) => steps.map((s) => s.id);
+
+test('epic project gets its engineer leaf tasks', () => {
+  const { steps } = mapPhab(world());
+  assert.deepEqual(ids(steps.get(1)), ['T1001', 'T1002']);
+  assert.deepEqual(steps.get(1).map((s) => s.done), [true, false]);
+  assert.equal(steps.get(1)[0].phab.resolvedOn.length, 10);
+  assert.equal(steps.get(1)[1].phab.resolvedOn, null);
+});
+
+test('a reassignment moves the step', () => {
+  const w = world();
+  w.tasks.find((t) => t.id === 1002).ownerPhid = B;
+  w.items.push({ id: 2, engineerId: 2, phabTask: 'T1000', phabChecklist: 'epic', steps: [] });
+  const { steps } = mapPhab(w);
+  assert.ok(ids(steps.get(2)).includes('T1002'));
+  assert.ok(!ids(steps.get(1)).includes('T1002'));
+});
+
+test('closed but not done is left out', () => {
+  const w = world();
+  w.tasks.push(task(1005, { status: 'wontfix', statusName: 'Wontfix', open: false, ownerPhid: A }), task(1006, { status: 'done', statusName: 'Done', open: false, ownerPhid: A, closedOn: '2026-12-13T03:00:00.000Z' }));
+  w.subtasks.push(leaf(1005), leaf(1006));
+  assert.ok(!ids(mapPhab(w).steps.get(1)).includes('T1005'));
+  assert.ok(!ids(mapPhab(w).steps.get(1)).includes('T1006'));
+  const s = mapPhab({ ...w, doneStatuses: ['resolved', 'done'] }).steps.get(1);
+  assert.equal(s.find((x) => x.id === 'T1006').done, true);
+});
+
+test('task item is its own one step', () => {
+  const w = world({ items: [{ id: 3, engineerId: 1, phabTask: 'T1101', phabChecklist: 'task', steps: [{ id: 9, text: 'm', done: false }] }], tasks: [task(1101)], subtasks: [] });
+  assert.deepEqual(ids(mapPhab(w).steps.get(3)), ['T1101']);
+});
+
+test('pins add after manual steps', () => {
+  const w = world({ items: [{ id: 4, engineerId: 1, phabTask: null, phabChecklist: null, steps: [{ id: 5, text: 'Rota', done: true }] }], tasks: [task(1101)], subtasks: [], pins: [{ taskId: 1101, itemId: 4 }] });
+  assert.deepEqual(ids(mapPhab(w).steps.get(4)), [5, 'T1101']);
+});
+
+test('items without checklist or pins are absent', () => {
+  const w = world({ items: [{ id: 4, engineerId: 1, phabTask: 'T7', phabChecklist: null, steps: [] }] });
+  assert.equal(mapPhab(w).steps.has(4), false);
+});
+
+test('group A: engineer task outside linked trees', () => {
+  const w = world({ items: [], tasks: [task(1101, { ownerPhid: A })], subtasks: [] });
+  const { outside } = mapPhab(w).notMapped;
+  assert.equal(outside.length, 1);
+  assert.deepEqual({ task: outside[0].task, engineerId: outside[0].engineerId, assigned: outside[0].assigned, epic: outside[0].epic }, { task: 'T1101', engineerId: 1, assigned: true, epic: null });
+});
+
+test('group A leaves out item tasks, tree tasks, pins and hidden', () => {
+  const w = world({
+    items: [{ id: 1, engineerId: 1, phabTask: 'T1000', phabChecklist: 'epic', steps: [] }, { id: 2, engineerId: 1, phabTask: 'T1101', phabChecklist: null, steps: [] }],
+    tasks: [task(1000), task(1101, { ownerPhid: A }), task(1102, { ownerPhid: A }), task(1103, { ownerPhid: A }), task(1104, { ownerPhid: A })],
+    subtasks: [leaf(1102)], pins: [{ taskId: 1103, itemId: 2 }], hidden: [{ taskId: 1104, hiddenOn: '2026-12-15' }],
+  });
+  const { notMapped } = mapPhab(w);
+  assert.deepEqual(notMapped.outside, []);
+  assert.deepEqual(notMapped.hidden.map((r) => r.task), ['T1104']);
+  assert.equal(notMapped.hidden[0].hiddenOn, '2026-12-15');
+});
+
+test('group B: open leaf with no assignee, a non-engineer, or an engineer without a project', () => {
+  const w = world({
+    tasks: [task(1000), task(2001), task(2002, { ownerPhid: 'PHID-USER-x' }), task(2003, { ownerPhid: B })],
+    subtasks: [leaf(2001), leaf(2002), leaf(2003)],
+  });
+  const { noAssignee } = mapPhab(w).notMapped;
+  assert.equal(noAssignee.length, 3);
+  assert.ok(noAssignee.every((r) => r.epic === 'T1000'));
+  assert.deepEqual(noAssignee.map((r) => [r.task, r.assigned]).sort(), [['T2001', false], ['T2002', true], ['T2003', true]]);
+});
+
+test('last update is the latest modified step', () => {
+  const { last } = mapPhab(world());
+  assert.equal(last.get(1).task, 'T1002');
+  assert.match(last.get(1).on, /^2026-12-1[34]$/);
+});
+
+test('steps come from the copy even when not configured', () => {
+  const db = openDb(':memory:');
+  db.exec(`
+    INSERT INTO engineers (name, phab_phid) VALUES ('E', 'PHID-USER-a');
+    INSERT INTO types (name, color) VALUES ('OKR', '#000');
+    INSERT INTO items (type_id, title, engineer_id, start, planned_end, current_end, estimate, phab_task, phab_checklist)
+      VALUES (1, 'P', 1, '2026-12-01', '2026-12-20', '2026-12-20', 5, 'T1000', 'epic');
+    INSERT INTO phab_tasks (id, phid, title, status, status_name, open, owner_phid, created_on, modified_on, closed_on)
+      VALUES (1001, 'PHID-TASK-1', 'Leaf', 'resolved', 'Resolved', 0, 'PHID-USER-a', '2026-12-01T03:00:00.000Z', '2026-12-10T03:00:00.000Z', '2026-12-10T03:00:00.000Z');
+    INSERT INTO phab_subtasks VALUES (1000, 1001, 1, 1);
+  `);
+  const state = readState(db, { configured: false });
+  assert.equal(state.phab.configured, false);
+  assert.deepEqual(state.items[0].steps.map((s) => s.id), ['T1001']);
+  assert.equal(state.items[0].phabLast.task, 'T1001');
+  assert.ok(!JSON.stringify(state).includes('PHID-USER-a'));
+});

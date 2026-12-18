@@ -1,3 +1,5 @@
+import { mapPhab } from '../shared/phab.js';
+
 const byNumber = new Intl.Collator('en', { numeric: true });
 
 function groupBy(rows, key) {
@@ -20,22 +22,38 @@ export function readState(db, { configured = false } = {}) {
 
   const meta = db.prepare('SELECT read_at, error, done_statuses, statuses FROM phab_meta WHERE id = 1').get();
 
+  const engineers = bool(all('SELECT id, name, active, phab_username AS phabUsername, phab_phid AS phid FROM engineers ORDER BY id'), 'active');
+  const items = bool(all(`
+      SELECT id, type_id AS typeId, okr_id AS okrId, title, engineer_id AS engineerId, description, start, planned_end AS plannedEnd,
+        current_end AS currentEnd, estimate, done_on AS doneOn, done_reported AS doneReported, phab_task AS phabTask, phab_checklist AS phabChecklist, priority, result
+      FROM items ORDER BY start, id`), 'doneReported').map((i) => ({ ...i, phabLast: null, steps: steps(i.id), history: history(i.id), holds: holds(i.id) }));
+  const mapped = mapPhab({
+    engineers: engineers.map((e) => ({ id: e.id, phid: e.phid })),
+    items,
+    tasks: bool(all(`SELECT id, phid, title, status, status_name AS statusName, open, owner_phid AS ownerPhid, created_on AS createdOn,
+      modified_on AS modifiedOn, closed_on AS closedOn FROM phab_tasks`), 'open'),
+    subtasks: bool(all('SELECT epic_id AS epicId, task_id AS taskId, depth, leaf FROM phab_subtasks'), 'leaf'),
+    pins: all('SELECT task_id AS taskId, item_id AS itemId FROM phab_pins'),
+    hidden: all('SELECT task_id AS taskId, hidden_on AS hiddenOn FROM phab_hidden'),
+    doneStatuses: JSON.parse(meta.done_statuses),
+  });
+
   return {
-    engineers: bool(all('SELECT id, name, active, phab_username AS phabUsername FROM engineers ORDER BY id'), 'active'),
+    engineers: engineers.map(({ phid, ...e }) => e),
     semesters: all('SELECT id, name, start, end FROM semesters ORDER BY start'),
     types: bool(all('SELECT id, name, color, away, builtin, oncall FROM types ORDER BY id'), 'away', 'builtin', 'oncall'),
     okrs: all('SELECT id, code, name, semester_id AS semesterId FROM okrs').sort((a, b) => byNumber.compare(a.code, b.code)),
-    items: bool(all(`
-      SELECT id, type_id AS typeId, okr_id AS okrId, title, engineer_id AS engineerId, description, start, planned_end AS plannedEnd,
-        current_end AS currentEnd, estimate, done_on AS doneOn, done_reported AS doneReported, phab_task AS phabTask, phab_checklist AS phabChecklist, priority, result
-      FROM items ORDER BY start, id`), 'doneReported').map((i) => ({ ...i, phabLast: null, steps: steps(i.id), history: history(i.id), holds: holds(i.id) })),
+    items: items.map((i) => ({
+      ...i, phabLast: mapped.last.get(i.id) ?? null,
+      steps: mapped.steps.get(i.id) ?? i.steps,
+    })),
     meetings: bool(all('SELECT id, engineer_id AS engineerId, date, note, closed FROM meetings ORDER BY date, id'), 'closed')
       .map((m) => ({ ...m, topics: topics(m.id) })),
     actions: all('SELECT id, engineer_id AS engineerId, text, from_meeting_id AS fromMeetingId, done_meeting_id AS doneMeetingId, due, item_id AS itemId FROM actions ORDER BY id'),
     followUps: all('SELECT id, text, person, due, item_id AS itemId, done_on AS doneOn FROM followups ORDER BY id'),
     phab: {
       configured, readAt: meta.read_at, error: meta.error, statuses: JSON.parse(meta.statuses), doneStatuses: JSON.parse(meta.done_statuses),
-      notMapped: { outside: [], noAssignee: [], hidden: [] },
+      notMapped: mapped.notMapped,
     },
   };
 }

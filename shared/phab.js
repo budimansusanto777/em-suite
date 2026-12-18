@@ -1,0 +1,82 @@
+import { todayLocal } from './dates.js';
+
+const day = (iso) => todayLocal(new Date(iso));
+const num = (task) => (typeof task === 'string' && /^T\d+$/.test(task) ? Number(task.slice(1)) : null);
+
+/**
+ * Turns the Phabricator copy into checklist steps, the last update per item and the Not mapped groups.
+ * Pure: no database, no network.
+ */
+export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneStatuses = ['resolved'] }) {
+  const taskById = new Map(tasks.map((t) => [t.id, t]));
+  const engineerByPhid = new Map(engineers.filter((e) => e.phid).map((e) => [e.phid, e.id]));
+  const done = new Set(doneStatuses);
+  const pinned = new Set(pins.map((p) => p.taskId));
+  const hiddenIds = new Set(hidden.map((h) => h.taskId));
+
+  const epicItems = items.filter((i) => i.phabChecklist === 'epic' && num(i.phabTask) !== null);
+  const linkedEpics = [...new Set(epicItems.map((i) => num(i.phabTask)))].sort((a, b) => a - b);
+  const leavesOf = new Map();
+  const treeEpic = new Map();
+  for (const epic of linkedEpics) {
+    const rows = subtasks.filter((s) => s.epicId === epic);
+    leavesOf.set(epic, rows.filter((s) => s.leaf).map((s) => s.taskId).sort((a, b) => a - b));
+    for (const s of rows) if (!treeEpic.has(s.taskId)) treeEpic.set(s.taskId, epic);
+  }
+  const itemTasks = new Set(items.map((i) => num(i.phabTask)).filter((n) => n !== null));
+
+  const toStep = (task) => ({
+    id: `T${task.id}`, text: task.title, done: done.has(task.status),
+    phab: {
+      task: `T${task.id}`, status: task.status, statusName: task.statusName,
+      resolvedOn: done.has(task.status) && task.closedOn ? day(task.closedOn) : null, modifiedOn: day(task.modifiedOn),
+    },
+  });
+  const counts = (task) => task && (task.open || done.has(task.status));
+
+  const steps = new Map();
+  const last = new Map();
+  for (const item of items) {
+    const taskIds = [];
+    if (item.phabChecklist === 'epic') {
+      const phid = engineers.find((e) => e.id === item.engineerId)?.phid;
+      for (const id of leavesOf.get(num(item.phabTask)) ?? []) if (phid && taskById.get(id)?.ownerPhid === phid) taskIds.push(id);
+    } else if (item.phabChecklist === 'task') {
+      const id = num(item.phabTask);
+      if (id !== null) taskIds.push(id);
+    }
+    const mine = pins.filter((p) => p.itemId === item.id).map((p) => p.taskId).sort((a, b) => a - b);
+    if (!item.phabChecklist && !mine.length) continue;
+    const mapped = [...new Set([...taskIds, ...mine])].map((id) => taskById.get(id)).filter(counts).map(toStep);
+    steps.set(item.id, [...(item.phabChecklist ? [] : item.steps ?? []), ...mapped]);
+    let latest = null;
+    for (const s of mapped) {
+      const at = taskById.get(Number(s.id.slice(1))).modifiedOn;
+      if (!latest || at > latest.at) latest = { at, task: s.id };
+    }
+    if (latest) last.set(item.id, { on: day(latest.at), task: latest.task });
+  }
+
+  const hasProject = new Set(epicItems.map((i) => `${i.engineerId}:${num(i.phabTask)}`));
+  const row = (task) => {
+    const engineerId = engineerByPhid.get(task.ownerPhid) ?? null;
+    return {
+      task: `T${task.id}`, title: task.title, statusName: task.statusName, engineerId, assigned: Boolean(task.ownerPhid),
+      epic: treeEpic.has(task.id) ? `T${treeEpic.get(task.id)}` : null, createdOn: day(task.createdOn), modifiedOn: day(task.modifiedOn),
+    };
+  };
+  const order = (rows) => rows.sort((a, b) => a.createdOn.localeCompare(b.createdOn) || num(a.task) - num(b.task));
+
+  const outside = [];
+  const noAssignee = [];
+  for (const task of tasks) {
+    if (!task.open || hiddenIds.has(task.id) || pinned.has(task.id)) continue;
+    const engineerId = engineerByPhid.get(task.ownerPhid);
+    if (treeEpic.has(task.id)) {
+      const leaf = leavesOf.get(treeEpic.get(task.id)).includes(task.id);
+      if (leaf && (engineerId === undefined || !hasProject.has(`${engineerId}:${treeEpic.get(task.id)}`))) noAssignee.push(row(task));
+    } else if (engineerId !== undefined && !itemTasks.has(task.id)) outside.push(row(task));
+  }
+  const hiddenRows = hidden.filter((h) => taskById.has(h.taskId)).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));
+  return { steps, last, notMapped: { outside: order(outside), noAssignee: order(noAssignee), hidden: order(hiddenRows) } };
+}
