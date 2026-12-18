@@ -7,6 +7,7 @@ import * as catalog from './catalog.js';
 import { InputError, tx } from './db.js';
 import * as followups from './followups.js';
 import * as meetings from './meetings.js';
+import { refresh } from './phab/refresh.js';
 import * as schedule from './schedule.js';
 import { readState } from './state.js';
 
@@ -58,6 +59,12 @@ function run(db, body, today) {
   });
 }
 
+/** Writes only come from this app's own page, as JSON. */
+function checkWrite(req, hosts) {
+  if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
+  if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'The body must be JSON.');
+}
+
 async function staticFile(url) {
   let path;
   try {
@@ -83,10 +90,16 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
     const route = `${req.method} ${req.url}`;
     if (route === 'GET /api/state') return { json: readState(db, { configured: Boolean(phab) }) };
     if (route === 'POST /api/command') {
-      if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
-      if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'The body must be JSON.');
+      checkWrite(req, hosts);
       run(db, await readBody(req), todayLocal(now()));
       return { json: readState(db, { configured: Boolean(phab) }) };
+    }
+    if (route === 'POST /api/phab/refresh') {
+      checkWrite(req, hosts);
+      await readBody(req);
+      if (!phab) throw new HttpError(400, 'Phabricator is not set up.');
+      await refresh(db, phab, todayLocal(now()));
+      return { json: readState(db, { configured: true }) };
     }
     if (req.method === 'GET') return staticFile(req.url);
     throw new HttpError(404, 'Not found.');
