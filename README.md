@@ -132,5 +132,3 @@ npm test
 ```
 
 Tests use a temporary folder and never touch the real data. To try the app with separate data, run `EM_SUITE_DATA=/another/folder npm start`.
-
-The design is in [docs/superpowers/specs](docs/superpowers/specs/2026-12-15-em-suite-design.md).
