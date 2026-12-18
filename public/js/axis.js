@@ -6,9 +6,9 @@ import { ALERTS, byId, esc, fmt } from './ui.js';
 const DAY_WIDTH = 17, CHAR_WIDTH = 7.2, LANE = 52;
 /** Above this many days the ruler marks months instead of weeks. */
 const MONTHS_FROM = 85;
-/** Share of the ruler kept free around "Hari ini": a tick's text runs to the right, so more of it before than after. */
+/** Share of the ruler kept free around "Today": a tick's text runs to the right, so more of it before than after. */
 const BEFORE = 0.15, AFTER = 0.06;
-const monthName = new Intl.DateTimeFormat('id-ID', { month: 'long', timeZone: 'UTC' });
+const monthName = new Intl.DateTimeFormat('en-GB', { month: 'long', timeZone: 'UTC' });
 const latest = (a, b) => (a > b ? a : b);
 
 /** `dayWidth` is the least width of a day in pixels, used to keep labels apart. */
@@ -45,7 +45,7 @@ export function ruler(ax, bands = '') {
   };
   const ticks = days.filter((day, n) => (monthly ? day.endsWith('-01') : n % 7 === 0) && free(day))
     .map((day) => `<span class="tick" style="left:${ax.left(day)}%">${monthly ? monthName.format(new Date(`${day}T00:00:00Z`)) : fmt(day)}</span>`).join('');
-  return `${open(ax)}${bands}${ticks}${ax.seesToday ? `<span class="flag" style="left:${ax.at(ax.today)}%">Hari ini</span>` : ''}</div>`;
+  return `${open(ax)}${bands}${ticks}${ax.seesToday ? `<span class="flag" style="left:${ax.at(ax.today)}%">Today</span>` : ''}</div>`;
 }
 
 /** A row without controls. Screen readers skip it, so its facts must also be written next to it. */
@@ -78,12 +78,12 @@ export function staticBar(state, item, ax) {
   return `<div class="${look(state, item)}" style="${place(state, item, total, ax)}"><span class="body">${html}</span></div>`;
 }
 
-const note = (item) => (item.doneOn ? ' (selesai)' : openHold(item) ? ` (${openHold(item).kind})` : '');
+const note = (item) => (item.doneOn ? ' (done)' : openHold(item) ? ` (${openHold(item).kind})` : '');
 
 function spoken(state, item, today) {
   const away = isAway(state, item), value = item.doneOn || away ? null : progress(item), verdict = condition(item, today, awayRanges(state, item.engineerId));
   return esc([
-    `${itemLabel(state, item)}${note(item)}`, `${fmt(item.start)} sampai ${fmt(item.doneOn ?? item.currentEnd)}`,
+    `${itemLabel(state, item)}${note(item)}`, `${fmt(item.start)} to ${fmt(item.doneOn ?? item.currentEnd)}`,
     value !== null && `progress ${value}%`, !away && ALERTS.includes(verdict) && verdict.toLowerCase(),
   ].filter(Boolean).join(', '));
 }
@@ -107,10 +107,10 @@ export function lanes(state, items, ax, { attrs = '', under = '' } = {}) {
   return `<div class="track" ${attrs} style="--weeks:${ax.days / 7};min-height:${Math.max(64, free.length * LANE + (away ? 32 : 12))}px">${under}${away}${todayLine(ax)}${bars}</div>`;
 }
 
-const KEYS = [['s-done', 'Selesai'], ['s-stop', 'Blocked'], ['s-rest', 'Deprio'], ['s-leave', 'Mundur karena cuti atau deprio'], ['s-over', 'Lewat dari rencana awal']];
+const KEYS = [['s-done', 'Done'], ['s-stop', 'Blocked'], ['s-rest', 'Deprio'], ['s-leave', 'Pushed back by leave or deprio'], ['s-over', 'Past the original plan']];
 
 /** Explains the bars. `types` are the kinds of schedule that the page shows. */
 export function legend(types) {
-  const kinds = types.map((t) => `<span style="--c:${esc(t.color)}"><i class="key ${t.away ? 's-away' : t.builtin ? 's-going' : 's-extra'}"></i>${esc(t.name)}${t.builtin ? ', isi batang adalah progress' : ''}</span>`).join('');
+  const kinds = types.map((t) => `<span style="--c:${esc(t.color)}"><i class="key ${t.away ? 's-away' : t.builtin ? 's-going' : 's-extra'}"></i>${esc(t.name)}${t.builtin ? ', bar fill is progress' : ''}</span>`).join('');
   return `<div class="legend">${kinds}${KEYS.map(([key, text]) => `<span><i class="key ${key}"></i>${text}</span>`).join('')}</div>`;
 }

@@ -3,7 +3,7 @@ import { date, existing, text } from './input.js';
 
 const newId = (result) => Number(result.lastInsertRowid);
 const flag = (value) => (value ? 1 : 0);
-const NAME = 'Nama wajib diisi.';
+const NAME = 'Name is required.';
 
 export function saveEngineers(db, { list }) {
   tx(db, () => list.forEach((e, row) => {
@@ -35,12 +35,12 @@ export function saveSemesters(db, { list }) {
       id: s.id, row, name: text(s.name, 'name', NAME, row), start: date(s.start, 'start', row), end: date(s.end, 'end', row),
     }));
     for (const s of rows) {
-      if (s.end < s.start) throw new InputError('Tanggal akhir harus setelah tanggal mulai.', 'end', s.row);
+      if (s.end < s.start) throw new InputError('The end date must be after the start date.', 'end', s.row);
       const clash = rows.find((o) => o !== s && o.start <= s.end && s.start <= o.end);
-      if (clash) throw new InputError(`Tanggalnya menimpa ${clash.name}.`, 'end', s.row);
+      if (clash) throw new InputError(`The dates overlap ${clash.name}.`, 'end', s.row);
     }
     const used = db.prepare('SELECT 1 FROM okrs WHERE semester_id = ?');
-    removeMissing(db, 'semesters', list, (s) => used.get(s.id), (s) => `${s.name} masih dipakai OKR, jadi tidak bisa dihapus.`);
+    removeMissing(db, 'semesters', list, (s) => used.get(s.id), (s) => `${s.name} is still used by an OKR, so it cannot be deleted.`);
     for (const s of rows) {
       if (s.id) {
         existing(db, 'semesters', s.id);
@@ -53,17 +53,17 @@ export function saveSemesters(db, { list }) {
 export function saveTypes(db, { list }) {
   tx(db, () => {
     const used = db.prepare('SELECT 1 FROM items WHERE type_id = ?');
-    removeMissing(db, 'types', list, (t) => t.builtin || used.get(t.id), (t) => `Jenis ${t.name} tidak bisa dihapus.`);
+    removeMissing(db, 'types', list, (t) => t.builtin || used.get(t.id), (t) => `The type ${t.name} cannot be deleted.`);
     list.forEach((t, row) => {
       const name = text(t.name, 'name', NAME, row);
-      if (!/^#[0-9a-f]{6}$/i.test(t.color ?? '')) throw new InputError('Pilih warna yang benar.', 'color', row);
+      if (!/^#[0-9a-f]{6}$/i.test(t.color ?? '')) throw new InputError('Choose a valid color.', 'color', row);
       if (!t.id) {
         db.prepare('INSERT INTO types (name, color, away) VALUES (?, ?, ?)').run(name, t.color, flag(t.away));
         return;
       }
       const old = existing(db, 'types', t.id);
       if (old.away !== flag(t.away) && (old.builtin || used.get(t.id))) {
-        throw new InputError(`Sifat jenis ${old.name} tidak bisa diubah karena sudah dipakai.`, 'away', row);
+        throw new InputError(`The kind of ${old.name} cannot change because it is in use.`, 'away', row);
       }
       db.prepare('UPDATE types SET name = ?, color = ?, away = ? WHERE id = ?').run(name, t.color, flag(t.away), t.id);
     });
@@ -72,12 +72,12 @@ export function saveTypes(db, { list }) {
 
 export function saveOkr(db, { id, code, name, semesterId }) {
   return tx(db, () => {
-    const cleanCode = text(code, 'code', 'Kode wajib diisi.');
+    const cleanCode = text(code, 'code', 'Code is required.');
     const cleanName = text(name, 'name', NAME);
     if (id) existing(db, 'okrs', id);
     if (semesterId) existing(db, 'semesters', semesterId);
     const same = db.prepare('SELECT id FROM okrs WHERE code = ?').get(cleanCode);
-    if (same && same.id !== id) throw new InputError(`Kode ${cleanCode} sudah dipakai OKR lain.`, 'code');
+    if (same && same.id !== id) throw new InputError(`Code ${cleanCode} is already used by another OKR.`, 'code');
     if (id) {
       db.prepare('UPDATE okrs SET code = ?, name = ?, semester_id = ? WHERE id = ?').run(cleanCode, cleanName, semesterId ?? null, id);
       return id;
@@ -90,7 +90,7 @@ export function deleteOkr(db, { id }) {
   tx(db, () => {
     const okr = existing(db, 'okrs', id);
     if (db.prepare('SELECT 1 FROM items WHERE okr_id = ?').get(id)) {
-      throw new InputError(`${okr.code} masih punya project, jadi tidak bisa dihapus.`);
+      throw new InputError(`${okr.code} still has projects, so it cannot be deleted.`);
     }
     db.prepare('DELETE FROM okrs WHERE id = ?').run(id);
   });

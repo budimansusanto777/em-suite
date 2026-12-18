@@ -13,13 +13,13 @@ const activeHistory = (db, itemId) => db.prepare('SELECT * FROM history WHERE it
 /** A work item, as opposed to leave. */
 function work(db, id) {
   const item = existing(db, 'items', id);
-  if (typeOf(db, item).away) throw new InputError('Jadwal ini bukan pekerjaan.');
+  if (typeOf(db, item).away) throw new InputError('This schedule is not work.');
   return item;
 }
 
 function openWork(db, id) {
   const item = work(db, id);
-  if (item.done_on) throw new InputError('Pekerjaan ini sudah selesai. Buka lagi dulu.');
+  if (item.done_on) throw new InputError('This work is already done. Reopen it first.');
   return item;
 }
 
@@ -28,23 +28,23 @@ const openHold = (db, itemId) => db.prepare('SELECT * FROM holds WHERE item_id =
 /** Open work whose target counts. A deprio item gets its new target when it resumes. */
 function plannedWork(db, id, field) {
   const item = openWork(db, id);
-  if (openHold(db, id)?.kind === 'deprio') throw new InputError('Pekerjaan ini sedang deprio. Lanjutkan dulu lewat "Ubah status".', field);
+  if (openHold(db, id)?.kind === 'deprio') throw new InputError('This work is on deprio. Resume it first with "Change status".', field);
   return item;
 }
 
 function range(start, end, endField) {
   date(start, 'start');
   date(end, endField);
-  if (end < start) throw new InputError('Target selesai harus setelah tanggal mulai.', endField);
+  if (end < start) throw new InputError('The target must be after the start date.', endField);
 }
 
 /** Title, description, OKR, priority and steps, checked against what this type needs. */
 function content(db, type, { title, description, okrId, priority = 'medium', steps }) {
-  if (type.builtin && !okrId) throw new InputError('Pilih OKR untuk project ini.', 'okrId');
+  if (type.builtin && !okrId) throw new InputError('Choose an OKR for this project.', 'okrId');
   if (type.builtin) existing(db, 'okrs', okrId);
-  if (type.builtin && !Object.hasOwn(PRIORITIES, priority)) throw new InputError('Pilih priority.', 'priority');
+  if (type.builtin && !Object.hasOwn(PRIORITIES, priority)) throw new InputError('Choose a priority.', 'priority');
   return {
-    title: type.away ? String(title ?? '').trim() : text(title, 'title', 'Nama wajib diisi.'),
+    title: type.away ? String(title ?? '').trim() : text(title, 'title', 'Name is required.'),
     description: type.away ? '' : String(description ?? '').trim(),
     okrId: type.builtin ? okrId : null,
     priority: type.builtin ? priority : null,
@@ -64,7 +64,7 @@ function replaceSteps(db, itemId, texts) {
   });
 }
 
-const causeText = (db, cause) => `Tergeser ${typeOf(db, cause).name}${cause.title ? `: ${cause.title}` : ''}`;
+const causeText = (db, cause) => `Pushed back by ${typeOf(db, cause).name}${cause.title ? `: ${cause.title}` : ''}`;
 
 /** `hold` is the deprio that this move ends, and `days` the weekdays of the move it excuses. */
 function moveTarget(db, item, to, reason, cause, { hold = null, days = 0 } = {}) {
@@ -75,10 +75,10 @@ function moveTarget(db, item, to, reason, cause, { hold = null, days = 0 } = {})
 }
 
 function push(db, cause, { itemId, days }) {
-  if (typeOf(db, cause).builtin) throw new InputError('Project OKR tidak bisa menggeser project lain.');
+  if (typeOf(db, cause).builtin) throw new InputError('An OKR project cannot push back another project.');
   const target = plannedWork(db, itemId, 'pushItemId');
-  if (!typeOf(db, target).builtin) throw new InputError('Yang bisa digeser hanya project OKR.', 'pushItemId');
-  if (!Number.isInteger(days) || days < 1 || days > 250) throw new InputError('Isi jumlah hari antara 1 dan 250.', 'pushDays');
+  if (!typeOf(db, target).builtin) throw new InputError('Only OKR projects can be pushed back.', 'pushItemId');
+  if (!Number.isInteger(days) || days < 1 || days > 250) throw new InputError('Enter a number of days from 1 to 250.', 'pushDays');
   moveTarget(db, target, addWeekdays(target.current_end, days), causeText(db, cause), cause);
 }
 
@@ -110,9 +110,9 @@ export function updateItem(db, args) {
     if (moved) {
       range(start, plannedEnd, 'plannedEnd');
       if (activeHistory(db, id).length) {
-        throw new InputError('Target sudah pernah diubah, jadi tanggal awal tidak bisa dikoreksi.', moved);
+        throw new InputError('The target was already changed, so the original dates cannot be corrected.', moved);
       }
-      if (old.done_on && old.done_on < start) throw new InputError('Tanggal mulai melewati tanggal selesai.', 'start');
+      if (old.done_on && old.done_on < start) throw new InputError('The start date is after the done date.', 'start');
       db.prepare('UPDATE items SET start = ?, planned_end = ?, current_end = ? WHERE id = ?').run(start, plannedEnd, plannedEnd, id);
     }
     if (moved || engineerId !== old.engineer_id) {
@@ -126,7 +126,7 @@ export function updateItem(db, args) {
 
 function undoLast(db, itemId) {
   const last = activeHistory(db, itemId).at(-1);
-  if (!last) throw new InputError('Tidak ada perubahan target yang bisa dibatalkan.');
+  if (!last) throw new InputError('There is no target change to undo.');
   db.prepare('UPDATE history SET cancelled = 1 WHERE id = ?').run(last.id);
   db.prepare('UPDATE items SET current_end = ? WHERE id = ?').run(last.from_date, itemId);
   return last;
@@ -173,8 +173,8 @@ function endHold(db, hold, today) {
 export function setStatus(db, { id, kind, reason, to }, today) {
   tx(db, () => {
     const item = openWork(db, id), hold = openHold(db, id);
-    if (![null, 'blocked', 'deprio'].includes(kind)) throw new InputError('Pilih status.', 'kind');
-    const why = kind && text(reason, 'reason', 'Isi alasannya.');
+    if (![null, 'blocked', 'deprio'].includes(kind)) throw new InputError('Choose a status.', 'kind');
+    const why = kind && text(reason, 'reason', 'Enter the reason.');
     if (hold?.kind === kind) {
       db.prepare('UPDATE holds SET reason = ? WHERE id = ?').run(why, hold.id);
       return;
@@ -182,7 +182,7 @@ export function setStatus(db, { id, kind, reason, to }, today) {
     if (hold?.kind === 'deprio') {
       date(to, 'to');
       if (to !== item.current_end) {
-        if (to < today || to < item.start) throw new InputError('Target baru tidak boleh sebelum hari ini atau sebelum tanggal mulai.', 'to');
+        if (to < today || to < item.start) throw new InputError('The new target cannot be before today or before the start date.', 'to');
         moveForDeprio(db, item, hold, to);
       }
     }
@@ -195,23 +195,23 @@ export function setTarget(db, { id, to, reason, causeItemId }) {
   tx(db, () => {
     const item = plannedWork(db, id);
     date(to, 'to');
-    if (to < item.start) throw new InputError('Target tidak boleh sebelum tanggal mulai.', 'to');
-    if (to === item.current_end) throw new InputError('Target baru sama dengan target sekarang.', 'to');
+    if (to < item.start) throw new InputError('The target cannot be before the start date.', 'to');
+    if (to === item.current_end) throw new InputError('The new target is the same as the current one.', 'to');
     const cause = causeItemId ? existing(db, 'items', causeItemId) : null;
-    if (cause && typeOf(db, cause).builtin) throw new InputError('Pilih adhoc atau cuti sebagai penyebab.', 'causeItemId');
+    if (cause && typeOf(db, cause).builtin) throw new InputError('Choose adhoc work or leave as the cause.', 'causeItemId');
     const why = [cause && causeText(db, cause), String(reason ?? '').trim()].filter(Boolean).join('. ');
-    if (!why) throw new InputError('Isi alasan atau pilih jadwal yang menggeser.', 'reason');
+    if (!why) throw new InputError('Enter a reason or choose the schedule that pushed it back.', 'reason');
     moveTarget(db, item, to, why, cause);
   });
 }
 
-/** A hold stays as it is: finished work shows as Selesai, and reopening brings the hold back. */
+/** A hold stays as it is: finished work shows as Done, and reopening brings the hold back. */
 export function finishItem(db, { id, doneOn, result }, today) {
   tx(db, () => {
     const item = work(db, id);
     date(doneOn, 'doneOn');
-    if (doneOn > today) throw new InputError('Tanggal selesai tidak boleh setelah hari ini.', 'doneOn');
-    if (doneOn < item.start) throw new InputError('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'doneOn');
+    if (doneOn > today) throw new InputError('The done date cannot be after today.', 'doneOn');
+    if (doneOn < item.start) throw new InputError('The done date cannot be before the start date.', 'doneOn');
     db.prepare('UPDATE items SET done_on = ? WHERE id = ?').run(doneOn, id);
     if (result !== undefined) setResult(db, { id, result });
   });
@@ -221,8 +221,8 @@ export function finishItem(db, { id, doneOn, result }, today) {
 export function setResult(db, { id, result }) {
   tx(db, () => {
     const item = work(db, id);
-    if (!item.okr_id) throw new InputError('Hanya project OKR yang punya hasil.', 'result');
-    if (!item.done_on) throw new InputError('Project ini belum selesai. Tandai selesai dulu.', 'result');
+    if (!item.okr_id) throw new InputError('Only OKR projects have a result.', 'result');
+    if (!item.done_on) throw new InputError('This project is not done. Mark it done first.', 'result');
     db.prepare('UPDATE items SET result = ? WHERE id = ?').run(String(result ?? '').trim(), id);
   });
 }
@@ -238,7 +238,7 @@ export function setPhabTask(db, { id, task }) {
   tx(db, () => {
     work(db, id);
     const clean = String(task ?? '').trim().toUpperCase();
-    if (clean && !/^T\d+$/.test(clean)) throw new InputError('Tulis huruf T diikuti angka, misalnya T12345.', 'task');
+    if (clean && !/^T\d+$/.test(clean)) throw new InputError('Write T followed by digits, such as T12345.', 'task');
     db.prepare('UPDATE items SET phab_task = ? WHERE id = ?').run(clean || null, id);
   });
 }

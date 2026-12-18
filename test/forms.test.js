@@ -6,7 +6,7 @@ import * as forms from '../public/js/forms.js';
 const find = (s, id) => s.items.find((i) => i.id === id);
 const input = (html, name) => html.match(new RegExp(`<(input|select|textarea)[^>]*name="${name}"[^>]*>`))?.[0] ?? '';
 
-test('form jadwal terisi dari tanggal yang diklik', () => {
+test('the schedule form is filled from the clicked dates', () => {
   const html = forms.itemForm(sampleState(), { engineerId: 2, start: '2026-12-21', end: '2026-12-25' });
   assert.match(input(html, 'start'), /value="2026-12-21"/);
   assert.match(input(html, 'end'), /value="2026-12-25"/);
@@ -14,102 +14,102 @@ test('form jadwal terisi dari tanggal yang diklik', () => {
   assert.match(html, /<option value="2" selected>Adhoc/);
 });
 
-test('form project dari OKR', () => {
+test('project form from an OKR', () => {
   const html = forms.itemForm(sampleState(), { okrId: 5, start: TODAY, end: TODAY });
   assert.match(html, /<option value="1" selected>OKR/);
-  assert.match(html, /<option value="5" selected>OKR-5 Migrasi cron lama \(belum dijadwalkan\)/);
+  assert.match(html, /<option value="5" selected>OKR-5 Migrate old cron jobs \(not scheduled\)/);
 });
 
-test('yang bisa digeser hanya project yang belum selesai, dan engineer nonaktif tidak ditawarkan', () => {
+test('only unfinished projects can be pushed back, and inactive engineers are not offered', () => {
   const s = sampleState();
   find(s, 4).doneOn = TODAY;
   s.engineers[1].active = false;
   const html = forms.itemForm(s, { start: TODAY, end: TODAY });
   const push = html.slice(html.indexOf('name="pushItemId"'));
-  assert.match(push, /Ubah alur approval/);
-  assert.doesNotMatch(push, /Jadwal pengiriman|Bantu audit/);
+  assert.match(push, /Change the approval flow/);
+  assert.doesNotMatch(push, /Delivery schedule|Help with the data audit/);
   assert.doesNotMatch(html, /Engineer B/);
 });
 
-test('tanpa OKR, jenis OKR tidak ditawarkan', () => {
+test('without OKRs, the OKR type is not offered', () => {
   const s = { ...emptyState(), engineers: sampleState().engineers };
   assert.doesNotMatch(forms.itemForm(s, { start: TODAY, end: TODAY }), />OKR<\/option>/);
 });
 
-test('tanggal terkunci saat ada riwayat berlaku', () => {
+test('dates are locked while there is active history', () => {
   const s = sampleState(), locked = forms.editItemForm(s, find(s, 1));
   assert.match(input(locked, 'start'), /disabled/);
   assert.match(input(locked, 'plannedEnd'), /disabled/);
-  assert.match(locked, /Tanggal terkunci karena target sudah pernah diubah/);
+  assert.match(locked, /Dates are locked because the target was already changed/);
   find(s, 1).history[0].cancelled = true;
   assert.doesNotMatch(input(forms.editItemForm(s, find(s, 1)), 'start'), /disabled/);
 });
 
-test('engineer nonaktif tetap terpilih saat jadwal lamanya diubah', () => {
+test('an inactive engineer stays selected when their old schedule is edited', () => {
   const s = sampleState();
   s.engineers[1].active = false;
   assert.match(forms.editItemForm(s, find(s, 4)), /<option value="2" selected>Engineer B/);
 });
 
-test('detail menawarkan tindakan yang sesuai keadaan', () => {
+test('the detail offers the actions that fit its state', () => {
   const s = sampleState(), detail = (id) => forms.itemDetail(s, find(s, id), TODAY);
-  assert.match(detail(1), /Batalkan perubahan terakhir/);
-  assert.match(detail(1), /Bagian dari OKR-1 Percepat approval/);
-  assert.match(detail(1), /11 Des menjadi 18 Des/);
-  assert.doesNotMatch(detail(10), /Batalkan perubahan terakhir/);
-  assert.match(detail(10), /Ubah target/);
-  assert.match(detail(2), /Ubah tanggal selesai/);
-  assert.match(detail(2), /Buka lagi/);
-  assert.doesNotMatch(detail(2), /Ubah target/);
-  assert.doesNotMatch(detail(9), /Tandai selesai|Phabricator|Progress/);
+  assert.match(detail(1), /Undo last change/);
+  assert.match(detail(1), /Part of OKR-1 Faster approval/);
+  assert.match(detail(1), /11 Dec to 18 Dec/);
+  assert.doesNotMatch(detail(10), /Undo last change/);
+  assert.match(detail(10), /Change target/);
+  assert.match(detail(2), /Change done date/);
+  assert.match(detail(2), /Reopen/);
+  assert.doesNotMatch(detail(2), /Change target/);
+  assert.doesNotMatch(detail(9), /Mark done|Phabricator|Progress/);
 });
 
-test('riwayat yang dibatalkan tetap terlihat dengan tandanya', () => {
+test('cancelled history stays visible with its mark', () => {
   const s = sampleState();
   find(s, 1).history[0].cancelled = true;
   const html = forms.itemDetail(s, find(s, 1), TODAY);
-  assert.match(html, /11 Des menjadi 18 Des.*Dibatalkan/s);
-  assert.doesNotMatch(html, /Batalkan perubahan terakhir/);
+  assert.match(html, /11 Dec to 18 Dec.*Cancelled/s);
+  assert.doesNotMatch(html, /Undo last change/);
 });
 
-test('hapus jadwal menawarkan pengembalian hanya untuk pergeseran terakhir', () => {
+test('deleting a schedule offers a restore only for the last push', () => {
   const s = leaveShifted(), leave = find(s, 20);
-  assert.match(forms.deleteItemForm(s, leave), /Kembalikan target OKR-1: Ubah alur approval ke 18 Des/);
+  assert.match(forms.deleteItemForm(s, leave), /Restore the target of OKR-1: Change the approval flow to 18 Dec/);
   find(s, 1).history.push({ ...find(s, 1).history[0], id: 2, causeItemId: null, from: '2026-12-22', to: '2026-12-24' });
-  assert.doesNotMatch(forms.deleteItemForm(s, leave), /Kembalikan target/);
+  assert.doesNotMatch(forms.deleteItemForm(s, leave), /Restore the target/);
 });
 
-test('target baru mengusulkan tiga hari kerja setelah target atau hari ini', () => {
+test('a new target suggests three workdays after the target or today', () => {
   const s = sampleState();
   assert.match(input(forms.targetForm(s, find(s, 1), TODAY), 'to'), /value="2026-12-23"/);
   assert.match(input(forms.targetForm(s, find(s, 5), TODAY), 'to'), /value="2026-12-18"/);
   assert.match(input(forms.targetForm(s, find(s, 1), TODAY), 'to'), /min="2026-12-01"/);
-  assert.match(forms.targetForm(s, find(s, 1), TODAY), /Adhoc: Perbaiki laporan harian/);
+  assert.match(forms.targetForm(s, find(s, 1), TODAY), /Adhoc: Fix the daily report/);
 });
 
-test('tanggal selesai dibatasi mulai sampai hari ini', () => {
+test('the done date is limited to the start through today', () => {
   const s = sampleState();
   assert.match(input(forms.finishForm(find(s, 1), TODAY), 'doneOn'), /min="2026-12-01" max="2026-12-15" value="2026-12-15"/);
   assert.match(input(forms.finishForm(find(s, 2), TODAY), 'doneOn'), /value="2026-12-11"/);
 });
 
-test('OKR hanya bisa dihapus kalau tanpa project', () => {
+test('an OKR can only be deleted when it has no projects', () => {
   const s = sampleState();
-  assert.doesNotMatch(forms.okrForm(s, s.okrs[0], null), /Hapus OKR/);
-  assert.match(forms.okrForm(s, s.okrs[4], null), /Hapus OKR/);
+  assert.doesNotMatch(forms.okrForm(s, s.okrs[0], null), /Delete OKR/);
+  assert.match(forms.okrForm(s, s.okrs[4], null), /Delete OKR/);
   assert.match(forms.okrForm(s, null, 2), /<option value="2" selected>Semester 1 2027/);
 });
 
-test('daftar semester, jenis, dan engineer', () => {
+test('semester, type, and engineer lists', () => {
   const s = sampleState();
   assert.equal(forms.semesterForm(s).match(/data-id="\d+"/g).length, 2);
-  assert.match(forms.semesterForm(s), /aria-label="Hapus Semester 2 2026" disabled/);
+  assert.match(forms.semesterForm(s), /aria-label="Delete Semester 2 2026" disabled/);
   assert.equal(forms.typeForm(s).match(/data-act="removeRow"[^>]*disabled/g).length, 3);
   assert.match(forms.engineerForm(s, TODAY), /value="Engineer A"/);
   assert.match(forms.engineerForm(emptyState(), TODAY), /data-field="meetingDate"/);
 });
 
-test('priority ada di form dan detail project, tidak di jadwal lain', () => {
+test('priority is on the project form and detail, not on other schedules', () => {
   const s = sampleState();
   find(s, 1).priority = 'high';
   assert.match(forms.itemForm(s, { okrId: 5, start: TODAY, end: TODAY }), /<option value="medium" selected>Normal/);

@@ -13,7 +13,7 @@ beforeEach(() => {
   db = openDb(':memory:');
   saveEngineers(db, { list: ['A', 'B'].map((name) => ({ name, active: true, meetingDate: TODAY })) });
   [A, B] = readState(db).engineers.map((e) => e.id);
-  okr = saveOkr(db, { code: 'OKR-1', name: 'Satu', semesterId: null });
+  okr = saveOkr(db, { code: 'OKR-1', name: 'One', semesterId: null });
 });
 
 const fails = (fn) => assert.throws(fn, InputError);
@@ -29,21 +29,21 @@ const listed = (id = A) => {
   return { open: r.open.map((i) => i.id), doneBetween: r.doneBetween.map((i) => i.id) };
 };
 
-test('menutup pertemuan membuka pertemuan baru seminggu kemudian', () => {
-  setNote(db, { id: openOf(A).id, note: 'Catatan\n  apa adanya ' });
+test('closing a meeting opens a new one a week later', () => {
+  setNote(db, { id: openOf(A).id, note: 'Notes\n  kept as typed ' });
   closeMeeting(db, { id: openOf(A).id }, TODAY);
-  assert.equal(closedOf(A)[0].note, 'Catatan\n  apa adanya ');
+  assert.equal(closedOf(A)[0].note, 'Notes\n  kept as typed ');
   assert.deepEqual([openOf(A).date, openOf(A).note], ['2026-12-22', '']);
   assert.equal(openOf(B).date, TODAY);
 });
 
-test('pertemuan yang ditutup terlambat tidak menjadwalkan ke masa lalu', () => {
+test('a meeting closed late does not schedule into the past', () => {
   setMeetingDate(db, { id: openOf(A).id, date: '2026-12-01' });
   closeMeeting(db, { id: openOf(A).id }, TODAY);
   assert.equal(openOf(A).date, '2026-12-22');
 });
 
-test('bahasan tersimpan apa adanya saat pertemuan ditutup', () => {
+test('topics are saved as they are when the meeting closes', () => {
   const p = project();
   toggleStep(db, { id: get(p).steps[0].id, done: true });
   discuss(db, { itemId: p, outcome: 'ok' });
@@ -52,28 +52,28 @@ test('bahasan tersimpan apa adanya saat pertemuan ditutup', () => {
   assert.deepEqual(closedOf(A)[0].topics, [{ itemId: p, label: 'OKR-1: Project', outcome: 'ok', progress: 50, used: 40, status: 'Ongoing' }]);
 });
 
-test('hasil bahasan bisa diganti sebelum ditutup', () => {
+test('a topic outcome can change before closing', () => {
   const p = project();
   discuss(db, { itemId: p, outcome: 'ok' });
   discuss(db, { itemId: p, outcome: 'late' });
   assert.deepEqual(openOf(A).topics.map((t) => t.outcome), ['late']);
-  fails(() => discuss(db, { itemId: p, outcome: 'bagus' }));
+  fails(() => discuss(db, { itemId: p, outcome: 'good' }));
   fails(() => discuss(db, { itemId: leave(), outcome: 'ok' }));
 });
 
-test('Sesuai pada pekerjaan selesai membukanya lagi', () => {
+test('On track on done work reopens it', () => {
   const p = project();
   finishItem(db, { id: p, doneOn: TODAY }, TODAY);
   discuss(db, { itemId: p, outcome: 'ok' });
   assert.equal(get(p).doneOn, null);
 });
 
-test('action item yang belum selesai terbawa, yang selesai terkunci setelah ditutup', () => {
-  addAction(db, { engineerId: A, text: ' Satu ' });
-  addAction(db, { engineerId: A, text: 'Dua' });
+test('open action items carry over, done ones lock after closing', () => {
+  addAction(db, { engineerId: A, text: ' One ' });
+  addAction(db, { engineerId: A, text: 'Two' });
   fails(() => addAction(db, { engineerId: A, text: ' ' }));
   const first = openOf(A).id, [one, two] = readState(db).actions;
-  assert.deepEqual([one.text, one.fromMeetingId, one.doneMeetingId], ['Satu', first, null]);
+  assert.deepEqual([one.text, one.fromMeetingId, one.doneMeetingId], ['One', first, null]);
   toggleAction(db, { id: one.id, done: true });
   toggleAction(db, { id: two.id, done: true });
   toggleAction(db, { id: two.id, done: false });
@@ -84,7 +84,7 @@ test('action item yang belum selesai terbawa, yang selesai terkunci setelah ditu
   assert.equal(readState(db).actions[1].doneMeetingId, openOf(A).id);
 });
 
-test('daftar pekerjaan di pertemuan', () => {
+test('the work list in a meeting', () => {
   const now = project(), soon = project({ start: '2026-12-22', end: '2026-12-24' });
   project({ start: '2026-12-23', end: '2026-12-24' });
   project({ engineerId: B });
@@ -92,7 +92,7 @@ test('daftar pekerjaan di pertemuan', () => {
   assert.deepEqual(listed(), { open: [now, soon], doneBetween: [] });
 });
 
-test('pekerjaan selesai di luar pertemuan muncul sekali', () => {
+test('work done outside a meeting shows once', () => {
   const p = project();
   finishItem(db, { id: p, doneOn: TODAY }, TODAY);
   assert.deepEqual(listed(), { open: [], doneBetween: [p] });
@@ -101,7 +101,7 @@ test('pekerjaan selesai di luar pertemuan muncul sekali', () => {
   assert.deepEqual(listed(), { open: [], doneBetween: [] });
 });
 
-test('pekerjaan yang diselesaikan di pertemuan tetap tampil sampai ditutup', () => {
+test('work done in a meeting stays listed until closing', () => {
   const p = project();
   finishItem(db, { id: p, doneOn: TODAY }, TODAY);
   discuss(db, { itemId: p, outcome: 'done' });
@@ -110,7 +110,7 @@ test('pekerjaan yang diselesaikan di pertemuan tetap tampil sampai ditutup', () 
   assert.deepEqual(listed(), { open: [], doneBetween: [] });
 });
 
-test('bahasan mengikuti keadaan pekerjaan saat ditutup', () => {
+test('topics follow the state of the work at closing', () => {
   const p = project(), q = project();
   discuss(db, { itemId: p, outcome: 'ok' });
   finishItem(db, { id: p, doneOn: TODAY }, TODAY);
@@ -122,14 +122,14 @@ test('bahasan mengikuti keadaan pekerjaan saat ditutup', () => {
   assert.deepEqual(listed(), { open: [q], doneBetween: [] });
 });
 
-test('pekerjaan yang belum dibahas tidak menghalangi dan tidak tercatat', () => {
+test('work not yet discussed does not block and is not recorded', () => {
   const p = project();
   closeMeeting(db, { id: openOf(A).id }, TODAY);
   assert.deepEqual(closedOf(A)[0].topics, []);
   assert.deepEqual(listed().open, [p]);
 });
 
-test('pertemuan tertutup tidak bisa diubah', () => {
+test('a closed meeting cannot change', () => {
   const { id } = openOf(A);
   closeMeeting(db, { id }, TODAY);
   const before = readState(db);
@@ -139,7 +139,7 @@ test('pertemuan tertutup tidak bisa diubah', () => {
   assert.deepEqual(readState(db), before);
 });
 
-test('bahasan lama bertahan setelah jadwalnya dihapus', () => {
+test('old topics survive after their schedule is deleted', () => {
   const p = project(), q = project();
   discuss(db, { itemId: p, outcome: 'ok' });
   closeMeeting(db, { id: openOf(A).id }, TODAY);
@@ -150,7 +150,7 @@ test('bahasan lama bertahan setelah jadwalnya dihapus', () => {
   assert.deepEqual(openOf(A).topics, []);
 });
 
-test('Meleset tercatat bersama targetnya', () => {
+test('Slipped is recorded with its target', () => {
   const p = project();
   setTarget(db, { id: p, to: '2026-12-21', reason: 'x', causeItemId: null });
   discuss(db, { itemId: p, outcome: 'late' });

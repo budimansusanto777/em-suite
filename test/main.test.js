@@ -66,36 +66,36 @@ const otherTab = (name, args) => fetch('/api/command', { method: 'POST', headers
 await import('../public/js/main.js');
 await settle();
 
-test('menu berisi tautan, dan halaman mengikuti alamatnya', async () => {
+test('the menu holds links, and the page follows the address', async () => {
   const menu = page['#nav'];
   assert.match(menu.innerHTML, /<a href="#timeline" aria-current="page">Timeline<\/a>/);
   await visit('okr');
-  assert.match(html(), /<h1>Belum ada OKR<\/h1>/);
+  assert.match(html(), /<h1>No OKRs yet<\/h1>/);
   assert.match(menu.innerHTML, /<a href="#okr" aria-current="page">/);
   assert.doesNotMatch(menu.innerHTML, /<a href="#timeline" aria-current/);
-  await visit('tidak-ada');
-  assert.match(html(), /Belum ada pekerjaan terjadwal/);
+  await visit('not-found');
+  assert.match(html(), /No work scheduled yet/);
 });
 
-test('tema berganti dan diingat', async () => {
+test('the theme switches and is remembered', async () => {
   const root = document.documentElement;
-  assert.equal(page['#theme'].textContent, 'Mode gelap');
+  assert.equal(page['#theme'].textContent, 'Dark mode');
   await click('theme');
-  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['dark', 'dark', 'Mode terang']);
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['dark', 'dark', 'Light mode']);
   await click('theme');
-  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['light', 'light', 'Mode gelap']);
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['light', 'light', 'Dark mode']);
 });
 
-test('mengubah satu kolom menghapus galat di kolom lain pada form yang sama', async () => {
+test('changing one field clears the error on another field in the same form', async () => {
   const reason = element({ name: 'reason' }), cause = element({ name: 'causeItemId' });
   const form = element({ dataset: { form: 'target', id: '1' }, values: { to: '2026-12-22', reason: '', causeItemId: '' }, elements: [cause, reason] });
-  reason.validity = 'Isi alasan atau pilih jadwal yang menggeser.';
+  reason.validity = 'Enter a reason or choose the schedule that pushed it back.';
   cause.form = reason.form = form;
   await fire('input', { target: cause });
   assert.equal(reason.validity, '');
 });
 
-test('laporan mengikuti hari ini selama rentangnya belum dipilih', async () => {
+test('the report follows today until a range is chosen', async () => {
   const range = () => [...html().matchAll(/name="(?:from|to)" value="(.*?)"/g)].map((m) => m[1]);
   await visit('report');
   assert.deepEqual(range(), ['2026-12-02', '2026-12-15']);
@@ -115,41 +115,41 @@ test('laporan mengikuti hari ini selama rentangnya belum dipilih', async () => {
   mock.timers.setTime(new Date(2026, 11, 15, 9).getTime());
 });
 
-test('halaman 1 on 1 disegarkan walaupun kolom action item sedang dipakai', async () => {
+test('the 1 on 1 page refreshes even while the action item field is in use', async () => {
   await click('meet', '1');
   document.activeElement = element({ id: 'newAction', matches: () => true });
-  await otherTab('addAction', { engineerId: 1, text: 'Dari tab lain' });
+  await otherTab('addAction', { engineerId: 1, text: 'From another tab' });
   await fire('visibilitychange');
   document.activeElement = null;
-  assert.match(html(), /Dari tab lain/);
+  assert.match(html(), /From another tab/);
 });
 
-test('catatan untuk pertemuan yang ditutup di tab lain pindah ke pertemuan berikutnya', async () => {
+test('a note for a meeting closed in another tab moves to the next meeting', async () => {
   const [{ id }] = meetings(1);
   await click('meet', '1');
   await otherTab('closeMeeting', { id });
-  await typeNote(id, 'penting sekali');
+  await typeNote(id, 'very important');
   await fire('focusout', { target: element({ id: 'note' }) });
-  assert.equal(meetings(1).at(-1).note, 'penting sekali');
-  assert.match(html(), /penting sekali/);
-  assert.match(page['#notice'].textContent, /dipindah/);
+  assert.equal(meetings(1).at(-1).note, 'very important');
+  assert.match(html(), /very important/);
+  assert.match(page['#notice'].textContent, /moved/);
   const other = meetings(2)[0].id;
   await click('meet', '2');
   await click('closeMeeting', String(other));
   assert.equal(meetings(2)[0].closed, true);
 });
 
-test('klik ganda hanya menutup satu pertemuan', async () => {
+test('a double click closes only one meeting', async () => {
   const before = meetings(2).length;
   await click('closeMeeting', String(meetings(2).at(-1).id), 2);
   assert.equal(meetings(2).length, before);
 });
 
-test('follow up yang dicentang tetap terlihat sampai halaman diganti', async () => {
-  await otherTab('saveFollowUp', { text: 'Tanya scope', person: 'PM', due: '', itemId: null });
+test('a ticked follow up stays visible until the page changes', async () => {
+  await otherTab('saveFollowUp', { text: 'Ask about scope', person: 'PM', due: '', itemId: null });
   await fire('visibilitychange');
   await visit('follow');
-  assert.match(html(), /Tanya scope/);
+  assert.match(html(), /Ask about scope/);
   const box = element({ dataset: { act: 'tickFollow', v: 'f1' }, checked: true });
   box.ancestors['[data-act]'] = box;
   await fire('click', { target: box, detail: 1 });
@@ -157,16 +157,16 @@ test('follow up yang dicentang tetap terlihat sampai halaman diganti', async () 
   assert.match(html(), /data-v="f1" checked/);
   await visit('okr');
   await visit('follow');
-  assert.doesNotMatch(html(), /Tanya scope/);
+  assert.doesNotMatch(html(), /Ask about scope/);
   await click('followStatus', 'done');
-  assert.match(html(), /Tanya scope/);
+  assert.match(html(), /Ask about scope/);
 });
 
-test('form follow up dan action item mengirim isian yang benar', async () => {
+test('the follow up and action item forms send the right values', async () => {
   const submit = (form, id, values) => fire('submit', { target: element({ dataset: { form, id }, values, found: { 'button:not([type=button])': element() } }) });
-  await submit('followUp', '1', { text: 'Tanya ulang', person: 'QA', due: '2026-12-18', itemId: '' });
+  await submit('followUp', '1', { text: 'Ask again', person: 'QA', due: '2026-12-18', itemId: '' });
   const [saved] = readState(db).followUps;
-  assert.deepEqual([saved.text, saved.person, saved.due, saved.itemId], ['Tanya ulang', 'QA', '2026-12-18', null]);
-  await submit('actionItem', String(readState(db).actions[0].id), { text: 'Dari tab lain', due: '2026-12-19', itemId: '' });
+  assert.deepEqual([saved.text, saved.person, saved.due, saved.itemId], ['Ask again', 'QA', '2026-12-18', null]);
+  await submit('actionItem', String(readState(db).actions[0].id), { text: 'From another tab', due: '2026-12-19', itemId: '' });
   assert.equal(readState(db).actions[0].due, '2026-12-19');
 });

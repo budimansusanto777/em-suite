@@ -10,13 +10,13 @@ const steps = (done, total) => Array.from({ length: total }, (_, i) => ({ id: i,
 const T = '2026-12-15';
 const LEAVE = [{ start: '2026-12-21', end: '2026-12-22' }];
 const rows = [
-  [item({ start: '2026-12-01', plannedEnd: '2026-12-11', currentEnd: '2026-12-18', estimate: 9, steps: steps(2, 4) }), [], 9, 11, 50, 122, 'Meleset'],
-  [item({ start: '2026-12-14', plannedEnd: '2026-12-18', estimate: 5, steps: steps(1, 3) }), [], 5, 2, 33, 40, 'Sesuai'],
-  [item({ start: '2026-12-07', plannedEnd: '2026-12-23', estimate: 11, steps: steps(1, 3) }), LEAVE, 11, 7, 33, 64, 'Tertinggal'],
-  [item({ start: '2026-11-30', plannedEnd: '2026-12-16', estimate: 13, steps: steps(2, 3) }), [], 13, 12, 67, 92, 'Tertinggal'],
+  [item({ start: '2026-12-01', plannedEnd: '2026-12-11', currentEnd: '2026-12-18', estimate: 9, steps: steps(2, 4) }), [], 9, 11, 50, 122, 'Slipped'],
+  [item({ start: '2026-12-14', plannedEnd: '2026-12-18', estimate: 5, steps: steps(1, 3) }), [], 5, 2, 33, 40, 'On track'],
+  [item({ start: '2026-12-07', plannedEnd: '2026-12-23', estimate: 11, steps: steps(1, 3) }), LEAVE, 11, 7, 33, 64, 'Behind'],
+  [item({ start: '2026-11-30', plannedEnd: '2026-12-16', estimate: 13, steps: steps(2, 3) }), [], 13, 12, 67, 92, 'Behind'],
 ];
 
-test('angka di spesifikasi', () => {
+test('numbers from the spec', () => {
   for (const [i, away, est, act, prog, used, cond] of rows) {
     assert.equal(estimateFor(i.start, i.plannedEnd, away), est);
     assert.equal(actualDays(i, T, away), act);
@@ -26,39 +26,39 @@ test('angka di spesifikasi', () => {
   }
 });
 
-test('OKR menggabungkan langkah dan mengambil kondisi terburuk', () => {
+test('OKR combines steps and takes the worst condition', () => {
   assert.deepEqual(okrProgress([rows[0][0], rows[1][0]]), { done: 3, total: 7, percent: 43, uncounted: 0 });
-  assert.equal(okrCondition(['Meleset', 'Sesuai']), 'Meleset');
-  assert.equal(okrCondition(['Selesai', 'Belum mulai']), 'Sesuai');
-  assert.equal(okrCondition(['Selesai', 'Selesai']), 'Selesai');
-  assert.equal(okrCondition(['Belum ada checklist', 'Sesuai']), 'Belum ada checklist');
-  assert.equal(okrCondition([]), 'Belum dijadwalkan');
+  assert.equal(okrCondition(['Slipped', 'On track']), 'Slipped');
+  assert.equal(okrCondition(['Done', 'Not started']), 'On track');
+  assert.equal(okrCondition(['Done', 'Done']), 'Done');
+  assert.equal(okrCondition(['No checklist', 'On track']), 'No checklist');
+  assert.equal(okrCondition([]), 'Not scheduled');
 });
 
-test('project tanpa checklist disebut, kecuali sudah selesai', () => {
+test('a project without a checklist is named, unless it is done', () => {
   const none = item({ start: '2026-12-07', plannedEnd: '2026-12-11' });
   assert.deepEqual(okrProgress([none]), { done: 0, total: 0, percent: null, uncounted: 1 });
   assert.deepEqual(okrProgress([{ ...none, doneOn: '2026-12-11' }, rows[1][0]]), { done: 1, total: 3, percent: 33, uncounted: 0 });
 });
 
-test('project selesai dihitung semua langkahnya selesai di OKR', () => {
+test('a done project counts all its steps as done in the OKR', () => {
   assert.deepEqual(okrProgress([{ ...rows[0][0], doneOn: T }, rows[1][0]]), { done: 5, total: 7, percent: 71, uncounted: 0 });
 });
 
-test('mundur karena cuti bukan Meleset', () => {
+test('pushed back by leave is not Slipped', () => {
   const away = [{ start: '2026-12-14', end: '2026-12-15' }];
   const i = item({
     start: '2026-12-07', plannedEnd: '2026-12-18', currentEnd: '2026-12-22', estimate: 10,
     history: [{ from: '2026-12-18', to: '2026-12-22', causeAway: true, cancelled: false }],
   });
   assert.deepEqual(shift(i), { total: 2, leave: 2, held: 0, late: 0 });
-  assert.notEqual(condition(i, '2026-12-22', away), 'Meleset');
-  assert.equal(condition(i, '2026-12-23', away), 'Meleset');
+  assert.notEqual(condition(i, '2026-12-22', away), 'Slipped');
+  assert.equal(condition(i, '2026-12-23', away), 'Slipped');
   assert.equal(actualDays({ ...i, doneOn: '2026-12-22' }, '2026-12-22', away), 10);
   assert.equal(shift({ ...i, doneOn: '2026-12-23' }).late, 1);
 });
 
-test('riwayat yang dibatalkan tidak dihitung', () => {
+test('cancelled history is not counted', () => {
   const i = item({
     start: '2026-12-07', plannedEnd: '2026-12-18', currentEnd: '2026-12-21',
     history: [{ from: '2026-12-18', to: '2026-12-22', causeAway: true, cancelled: true }],
@@ -66,54 +66,54 @@ test('riwayat yang dibatalkan tidak dihitung', () => {
   assert.deepEqual(shift(i), { total: 1, leave: 0, held: 0, late: 1 });
 });
 
-test('cuti menutupi seluruh project', () => {
+test('leave covers the whole project', () => {
   const away = [{ start: '2026-12-01', end: '2026-12-31' }];
   const i = item({ start: '2026-12-07', plannedEnd: '2026-12-11', estimate: 1 });
   assert.equal(estimateFor(i.start, i.plannedEnd, away), 1);
   assert.equal(usedPercent(i, T, away), 0);
 });
 
-test('cuti yang bertumpuk dikurangi sekali', () => {
+test('overlapping leave is subtracted once', () => {
   const away = [{ start: '2026-12-14', end: '2026-12-16' }, { start: '2026-12-15', end: '2026-12-17' }];
   assert.equal(workdays('2026-12-14', '2026-12-18', away), 1);
 });
 
-test('belum mulai menghasilkan aktual nol', () => {
+test('not started gives zero actual days', () => {
   const i = item({ start: '2026-12-21', plannedEnd: '2026-12-24', estimate: 4, steps: steps(0, 2) });
   assert.equal(actualDays(i, T, []), 0);
-  assert.equal(condition(i, T, []), 'Belum mulai');
+  assert.equal(condition(i, T, []), 'Not started');
 });
 
-test('selesai berarti 100 persen walaupun langkah belum dicentang', () => {
+test('done means 100 percent even if steps are not ticked', () => {
   const i = { ...rows[0][0], doneOn: T };
   assert.equal(progress(i), 100);
-  assert.equal(condition(i, T, []), 'Selesai');
+  assert.equal(condition(i, T, []), 'Done');
 });
 
-test('tanpa langkah tidak ada angka progress', () => {
+test('no steps means no progress number', () => {
   const i = item({ start: '2026-12-14', plannedEnd: '2026-12-18', estimate: 5 });
   assert.equal(progress(i), null);
-  assert.equal(condition(i, T, []), 'Belum ada checklist');
+  assert.equal(condition(i, T, []), 'No checklist');
 });
 
-test('selisih tepat 20 poin sudah Tertinggal', () => {
+test('a gap of exactly 20 points is already Behind', () => {
   const i = item({ start: '2026-12-14', plannedEnd: '2026-12-18', estimate: 5, steps: steps(1, 5) });
   assert.equal(usedPercent(i, T, []) - progress(i), 20);
-  assert.equal(condition(i, T, []), 'Tertinggal');
+  assert.equal(condition(i, T, []), 'Behind');
   const almost = { ...i, steps: steps(21, 100) };
-  assert.equal(condition(almost, T, []), 'Sesuai');
+  assert.equal(condition(almost, T, []), 'On track');
 });
 
-test('peringatan semester', () => {
+test('semester warning', () => {
   const i = item({ start: '2026-12-21', plannedEnd: '2027-01-08' });
   assert.equal(exceedsSemester(i, { start: '2026-07-01', end: '2026-12-31' }), true);
   assert.equal(exceedsSemester({ ...i, doneOn: '2026-12-30' }, { start: '2026-07-01', end: '2026-12-31' }), false);
   assert.equal(exceedsSemester(i, null), false);
 });
 
-test('cuti hanya berlaku untuk engineer pemiliknya', () => {
+test('leave only applies to the engineer who owns it', () => {
   const state = {
-    types: [{ id: 1, name: 'OKR', away: false }, { id: 3, name: 'Cuti', away: true }],
+    types: [{ id: 1, name: 'OKR', away: false }, { id: 3, name: 'Leave', away: true }],
     items: [
       { typeId: 3, engineerId: 1, start: '2026-12-14', currentEnd: '2026-12-15' },
       { typeId: 3, engineerId: 2, start: '2026-12-16', currentEnd: '2026-12-16' },
@@ -123,12 +123,12 @@ test('cuti hanya berlaku untuk engineer pemiliknya', () => {
   assert.deepEqual(awayRanges(state, 1), [{ start: '2026-12-14', end: '2026-12-15' }]);
 });
 
-test('label jadwal', () => {
+test('schedule label', () => {
   const state = {
-    types: [{ id: 1, name: 'OKR', builtin: true }, { id: 2, name: 'Adhoc' }, { id: 3, name: 'Cuti', away: true }],
-    okrs: [{ id: 9, code: 'OKR-1', name: 'Percepat approval' }],
+    types: [{ id: 1, name: 'OKR', builtin: true }, { id: 2, name: 'Adhoc' }, { id: 3, name: 'Leave', away: true }],
+    okrs: [{ id: 9, code: 'OKR-1', name: 'Faster approval' }],
   };
-  assert.equal(itemLabel(state, { typeId: 1, okrId: 9, title: 'Ubah alur' }), 'OKR-1: Ubah alur');
+  assert.equal(itemLabel(state, { typeId: 1, okrId: 9, title: 'Change the flow' }), 'OKR-1: Change the flow');
   assert.equal(itemLabel(state, { typeId: 2, okrId: null, title: 'Hotfix' }), 'Adhoc: Hotfix');
-  assert.equal(itemLabel(state, { typeId: 3, okrId: null, title: '' }), 'Cuti');
+  assert.equal(itemLabel(state, { typeId: 3, okrId: null, title: '' }), 'Leave');
 });

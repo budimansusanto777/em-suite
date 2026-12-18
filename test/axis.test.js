@@ -10,24 +10,24 @@ const parts = (html) => Object.fromEntries([...html.matchAll(/<i class="(\w+)" s
 const bar = (state, item) => parts(staticBar(state, item, EIGHT_WEEKS));
 const ticks = (html) => [...html.matchAll(/class="tick"[^>]*>(.*?)</g)].map((m) => m[1]);
 
-test('garis hari ini ada di tengah harinya, dan hilang di luar rentang', () => {
+test('the today line sits mid-day, and is gone outside the range', () => {
   assert.match(track(EIGHT_WEEKS, ''), new RegExp(`class="today" style="left:${15.5 / 56 * 100}%"`));
   assert.doesNotMatch(track(axis('2027-01-04', 56, TODAY), ''), /today/);
-  assert.match(ruler(EIGHT_WEEKS), /Hari ini/);
-  assert.doesNotMatch(ruler(axis('2027-01-04', 56, TODAY)), /Hari ini/);
+  assert.match(ruler(EIGHT_WEEKS), /Today/);
+  assert.doesNotMatch(ruler(axis('2027-01-04', 56, TODAY)), /Today/);
 });
 
-test('penggaris menandai minggu, atau bulan kalau rentangnya panjang', () => {
+test('the ruler marks weeks, or months when the range is long', () => {
   assert.deepEqual(ticks(ruler(axis('2027-01-04', 28, TODAY))), ['4 Jan', '11 Jan', '18 Jan', '25 Jan']);
-  assert.deepEqual(ticks(ruler(axis('2027-01-04', 105, TODAY))), ['Februari', 'Maret', 'April']);
+  assert.deepEqual(ticks(ruler(axis('2027-01-04', 105, TODAY))), ['February', 'March', 'April']);
 });
 
-test('tanda tanggal yang akan tertutup label hari ini disembunyikan', () => {
+test('date ticks the today label would cover are hidden', () => {
   // 14 December is the day before, and 7 December leaves too little room for its own label.
-  assert.deepEqual(ticks(ruler(EIGHT_WEEKS)), ['30 Nov', '21 Des', '28 Des', '4 Jan', '11 Jan', '18 Jan']);
+  assert.deepEqual(ticks(ruler(EIGHT_WEEKS)), ['30 Nov', '21 Dec', '28 Dec', '4 Jan', '11 Jan', '18 Jan']);
 });
 
-test('rentang dihitung dari pekerjaannya, minimal empat minggu dan selalu memuat hari ini', () => {
+test('the range comes from the work, at least four weeks and always includes today', () => {
   const s = sampleState(), short = spanOf([find(s, 10)], TODAY), long = spanOf([find(s, 1), find(s, 3)], TODAY);
   assert.deepEqual([short.start, short.days], ['2026-12-14', 28]);
   assert.deepEqual([long.start, long.days], ['2026-11-30', 42]);
@@ -35,25 +35,25 @@ test('rentang dihitung dari pekerjaannya, minimal empat minggu dan selalu memuat
   assert.equal(spanOf([find(s, 3)], TODAY).start, '2026-12-14');
 });
 
-test('isi batang adalah progress dari rencana awal', () => {
+test('the bar fill is progress against the original plan', () => {
   const s = sampleState();
   assert.deepEqual(bar(s, find(s, 10)), { plan: [0, 100], fill: [0, 33] });
   // Planned 1 to 11 December, moved to the 18th: 11 of 18 days, half of them filled.
   assert.deepEqual(bar(s, find(s, 1)), { plan: [0, 61], fill: [0, 31], over: [61, 39] });
 });
 
-test('pekerjaan selesai tidak memakai isi progress', () => {
+test('done work has no progress fill', () => {
   const s = sampleState();
   assert.deepEqual(bar(s, find(s, 2)), { plan: [0, 100] });
   assert.match(staticBar(s, find(s, 2), EIGHT_WEEKS), /is-done/);
 });
 
-test('mundur karena cuti terpisah dari telat', () => {
+test('pushed back by leave is separate from late', () => {
   const s = leaveShifted();
   assert.deepEqual(Object.keys(bar(s, find(s, 1))), ['plan', 'fill', 'leave']);
 });
 
-test('blocked diarsir sejak tertahan sampai rencana selesai', () => {
+test('blocked is shaded from when it was held until the planned end', () => {
   const s = sampleState();
   hold(find(s, 4), 'blocked');
   // 7 to 23 December, blocked since the 9th: from day 3 of 17.
@@ -62,25 +62,25 @@ test('blocked diarsir sejak tertahan sampai rencana selesai', () => {
   assert.deepEqual(bar(s, find(s, 3)).stop, [0, 100]); // Held before it started.
 });
 
-test('deprio digambar utuh tanpa telat', () => {
+test('deprio is drawn whole with no late part', () => {
   const s = sampleState();
   hold(find(s, 1), 'deprio');
   assert.deepEqual(bar(s, find(s, 1)), { rest: [0, 100] });
 });
 
-test('warna jenis dipakai di batang', () => {
+test('the type color is used on the bar', () => {
   const s = sampleState();
   s.types[1].color = '#123456';
   assert.match(staticBar(s, find(s, 5), EIGHT_WEEKS), /--c:#123456/);
 });
 
-test('label yang akan bertabrakan pindah ke baris berikutnya', () => {
+test('labels that would collide move to the next lane', () => {
   const s = sampleState(), tops = (ids) => [...lanes(s, ids.map((id) => find(s, id)), EIGHT_WEEKS).matchAll(/top:(\d+)px/g)].map((m) => Number(m[1]));
   assert.deepEqual(tops([1, 2]), [8, 60]);
   assert.deepEqual(tops([1]), [8]);
 });
 
-test('label pekerjaan yang mulai sebelum rentang tetap terlihat', () => {
+test('the label of work that starts before the range stays visible', () => {
   const s = sampleState();
   Object.assign(find(s, 10), { start: '2026-11-23' });
   // 7 of the 26 days to 18 December come before the range.

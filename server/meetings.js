@@ -9,7 +9,7 @@ const OUTCOMES = ['ok', 'late', 'done'];
 
 function openMeeting(db, id) {
   const meeting = existing(db, 'meetings', id);
-  if (meeting.closed) throw new InputError('1 on 1 ini sudah ditutup. Muat ulang halaman.');
+  if (meeting.closed) throw new InputError('This 1 on 1 is already closed. Reload the page.');
   return meeting;
 }
 
@@ -22,8 +22,8 @@ const saveTopic = (db, meetingId, itemId, outcome) => db.prepare(`
 export function discuss(db, { itemId, outcome }) {
   tx(db, () => {
     const item = existing(db, 'items', itemId);
-    if (!OUTCOMES.includes(outcome)) throw new InputError('Hasil bahasan tidak dikenal.');
-    if (isAway(readState(db), { typeId: item.type_id })) throw new InputError('Jadwal ini bukan pekerjaan.');
+    if (!OUTCOMES.includes(outcome)) throw new InputError('Unknown outcome.');
+    if (isAway(readState(db), { typeId: item.type_id })) throw new InputError('This schedule is not work.');
     if (outcome === 'ok' && item.done_on) reopenItem(db, { id: itemId });
     saveTopic(db, currentMeeting(db, item.engineer_id).id, itemId, outcome);
   });
@@ -72,7 +72,7 @@ export function addAction(db, { engineerId, text: value }) {
   tx(db, () => {
     existing(db, 'engineers', engineerId);
     db.prepare('INSERT INTO actions (engineer_id, text, from_meeting_id) VALUES (?, ?, ?)')
-      .run(engineerId, text(value, 'text', 'Tulis action item-nya.'), currentMeeting(db, engineerId).id);
+      .run(engineerId, text(value, 'text', 'Write the action item.'), currentMeeting(db, engineerId).id);
   });
 }
 
@@ -87,7 +87,7 @@ export function updateAction(db, { id, text: value, due, itemId }) {
   tx(db, () => {
     openAction(db, id);
     db.prepare('UPDATE actions SET text = ?, due = ?, item_id = ? WHERE id = ?')
-      .run(text(value, 'text', 'Tulis action item-nya.'), optionalDate(due, 'due'), projectId(db, itemId, 'itemId'), id);
+      .run(text(value, 'text', 'Write the action item.'), optionalDate(due, 'due'), projectId(db, itemId, 'itemId'), id);
   });
 }
 

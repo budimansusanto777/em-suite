@@ -4,10 +4,10 @@ import { addDays, isWeekday, weekdaysAfter } from './dates.js';
 export const LAG_POINTS = 20;
 
 /** Worst first. */
-export const CONDITIONS = ['Meleset', 'Tertinggal', 'Belum ada checklist', 'Sesuai', 'Belum mulai', 'Selesai'];
+export const CONDITIONS = ['Slipped', 'Behind', 'No checklist', 'On track', 'Not started', 'Done'];
 
 /** In the order the Dashboard shows them. */
-export const STATUSES = ['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio'];
+export const STATUSES = ['Done', 'Ongoing', 'Blocked', 'Not started', 'Deprio'];
 
 /** Most important first. Databases store Normal as `medium`, its first name. */
 export const PRIORITIES = { high: 'High', medium: 'Normal', low: 'Low' };
@@ -48,10 +48,10 @@ export const openHold = (item) => (item.doneOn ? undefined : item.holds.find((h)
 export const isDeprio = (item) => openHold(item)?.kind === 'deprio';
 
 export function statusOf(item, today) {
-  if (item.doneOn) return 'Selesai';
+  if (item.doneOn) return 'Done';
   const hold = openHold(item);
   if (hold) return hold.kind === 'deprio' ? 'Deprio' : 'Blocked';
-  return item.start > today ? 'Belum mulai' : 'Ongoing';
+  return item.start > today ? 'Not started' : 'Ongoing';
 }
 
 const openDeprio = (item) => item.holds.find((h) => h.kind === 'deprio' && !h.to && !(item.doneOn <= h.from));
@@ -110,13 +110,13 @@ export function shift(item) {
 }
 
 export function condition(item, today, away) {
-  if (item.doneOn) return 'Selesai';
+  if (item.doneOn) return 'Done';
   if (isDeprio(item)) return 'Deprio';
-  if (item.currentEnd < today || shift(item).late > 0) return 'Meleset';
-  if (item.start > today) return 'Belum mulai';
+  if (item.currentEnd < today || shift(item).late > 0) return 'Slipped';
+  if (item.start > today) return 'Not started';
   const done = progress(item);
-  if (done === null) return 'Belum ada checklist';
-  return usedPercent(item, today, away) - done >= LAG_POINTS ? 'Tertinggal' : 'Sesuai';
+  if (done === null) return 'No checklist';
+  return usedPercent(item, today, away) - done >= LAG_POINTS ? 'Behind' : 'On track';
 }
 
 /** Deprio items are left out, as if they were not planned. */
@@ -133,11 +133,11 @@ export function okrProgress(items) {
 }
 
 export function okrCondition(conditions) {
-  if (!conditions.length) return 'Belum dijadwalkan';
+  if (!conditions.length) return 'Not scheduled';
   const rest = conditions.filter((c) => c !== 'Deprio');
-  if (rest.length < conditions.length && rest.every((c) => c === 'Selesai')) return 'Deprio';
+  if (rest.length < conditions.length && rest.every((c) => c === 'Done')) return 'Deprio';
   const worst = CONDITIONS.find((c) => rest.includes(c));
-  return worst === 'Belum mulai' && conditions.includes('Selesai') ? 'Sesuai' : worst;
+  return worst === 'Not started' && conditions.includes('Done') ? 'On track' : worst;
 }
 
 export const exceedsSemester = (item, semester) => Boolean(semester) && (item.doneOn ?? item.currentEnd) > semester.end;

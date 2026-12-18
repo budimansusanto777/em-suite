@@ -1,7 +1,7 @@
 /** Replaces the browser's own date popup, which looks different in every browser and cannot be styled. Typing a date still works. */
 import { addDays, mondayOf, todayLocal } from '../../shared/dates.js';
 
-const format = (options) => new Intl.DateTimeFormat('id-ID', { ...options, timeZone: 'UTC' });
+const format = (options) => new Intl.DateTimeFormat('en-GB', { ...options, timeZone: 'UTC' });
 const monthName = format({ month: 'long', year: 'numeric' }), dayName = format({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const text = (formatter, date) => formatter.format(new Date(`${date}T00:00:00Z`));
 
@@ -18,11 +18,11 @@ export function calendarHtml({ month, value, today, min, max }) {
   const cell = (day) => `<td><button type="button" data-day="${day}" aria-label="${text(dayName, day)}" aria-pressed="${day === value}"${
     day === today ? ' aria-current="date"' : ''}${day.startsWith(month) ? '' : ' class="other"'}${off(day)}>${Number(day.slice(8))}</button></td>`;
   const week = (n) => `<tr>${[0, 1, 2, 3, 4, 5, 6].map((d) => cell(addDays(first, n * 7 + d))).join('')}</tr>`;
-  return `<div class="calhead"><button type="button" data-month="-1" aria-label="Bulan sebelumnya">‹</button>
-    <b aria-live="polite">${text(monthName, `${month}-01`)}</b><button type="button" data-month="1" aria-label="Bulan berikutnya">›</button></div>
-    <table><thead><tr>${['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => `<th scope="col">${d}</th>`).join('')}</tr></thead>
+  return `<div class="calhead"><button type="button" data-month="-1" aria-label="Previous month">‹</button>
+    <b aria-live="polite">${text(monthName, `${month}-01`)}</b><button type="button" data-month="1" aria-label="Next month">›</button></div>
+    <table><thead><tr>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => `<th scope="col">${d}</th>`).join('')}</tr></thead>
     <tbody>${[0, 1, 2, 3, 4, 5].map(week).join('')}</tbody></table>
-    <button type="button" class="caltoday" data-today data-day="${today}"${off(today)}>Hari ini</button>`;
+    <button type="button" class="caltoday" data-today data-day="${today}"${off(today)}>Today</button>`;
 }
 
 const GAP = 4, EDGE = 8;
@@ -60,7 +60,7 @@ function open(field) {
   root.className = 'cal';
   root.popover = 'auto';
   root.setAttribute('role', 'dialog');
-  root.setAttribute('aria-label', 'Pilih tanggal');
+  root.setAttribute('aria-label', 'Choose a date');
   // Keeps the focus in the field when a button in the calendar is clicked.
   root.addEventListener('mousedown', (ev) => ev.preventDefault());
   const own = root;

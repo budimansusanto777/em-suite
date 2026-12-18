@@ -10,7 +10,7 @@ import { defaultRange, rangeError, renderReport } from './pages/report.js';
 import { renderTimeline, timelineRange } from './pages/timeline.js';
 import { byId, esc, fmt, openMeeting } from './ui.js';
 
-const OFFLINE = 'EM-Suite tidak berjalan. Jalankan `npm start` di folder EM-Suite, lalu coba lagi.';
+const OFFLINE = 'EM-Suite is not running. Run `npm start` in the EM-Suite folder, then try again.';
 const $ = (selector) => document.querySelector(selector);
 const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 
@@ -20,7 +20,7 @@ const pages = {
   dash: { name: 'Dashboard', render: renderDashboard, view: { semesterId: undefined, engineerId: null, filter: null } },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
   follow: { name: 'Follow Up', render: renderFollow, view: { status: 'open', group: 'due', person: '', just: new Set() } },
-  report: { name: 'Laporan', render: renderReport, view: { engineerId: null } },
+  report: { name: 'Report', render: renderReport, view: { engineerId: null } },
 };
 
 /** The page named in the address, so links, Back and a reload all work. */
@@ -44,7 +44,7 @@ async function request(path, options) {
   } catch {
     return { error: OFFLINE };
   }
-  const body = await res.json().catch(() => ({ error: 'Jawaban server tidak bisa dibaca. Coba lagi.' }));
+  const body = await res.json().catch(() => ({ error: 'The server reply could not be read. Try again.' }));
   return res.ok ? { state: body } : body;
 }
 
@@ -83,13 +83,13 @@ async function load() {
 function showNotice(text, retry = false) {
   notice.hidden = !text;
   notice.textContent = text;
-  if (retry) notice.insertAdjacentHTML('beforeend', ' <button class="btn" data-act="reload">Coba lagi</button>');
+  if (retry) notice.insertAdjacentHTML('beforeend', ' <button class="btn" data-act="reload">Try again</button>');
 }
 
 /** Fills the page when there is nothing to show yet. */
 function showLoadError(error) {
   drawNav();
-  app.innerHTML = `<div class="blank" role="alert"><h1>Data tidak bisa dimuat</h1><p>${esc(error)}</p><button class="btn main" data-act="reload">Coba lagi</button></div>`;
+  app.innerHTML = `<div class="blank" role="alert"><h1>Data could not be loaded</h1><p>${esc(error)}</p><button class="btn main" data-act="reload">Try again</button></div>`;
 }
 
 /** Sends a change that has no form. Errors go to the open dialog, or to the top of the page. */
@@ -170,7 +170,7 @@ addEventListener('hashchange', showPage);
 
 function showTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $('#theme').textContent = theme === 'dark' ? 'Mode terang' : 'Mode gelap';
+  $('#theme').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
 }
 showTheme(localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
 
@@ -208,13 +208,13 @@ async function saveNotes() {
   for (const id of Object.keys(drafts)) {
     const error = await save(id);
     if (error && await moveDraft(id)) {
-      message = '1 on 1 itu sudah ditutup di tab lain. Catatan yang belum tersimpan dipindah ke 1 on 1 berikutnya.';
+      message = 'That 1 on 1 was closed in another tab. The unsaved note moved to the next 1 on 1.';
       for (const moved of Object.keys(drafts)) await save(moved);
-    } else if (error) message = `Catatan belum tersimpan. ${error}`;
+    } else if (error) message = `The note is not saved. ${error}`;
   }
   if (message) showNotice(message);
   const status = $('#noteStatus');
-  if (status) status.textContent = drafts[status.dataset.v] === undefined ? 'Tersimpan' : 'Belum tersimpan';
+  if (status) status.textContent = drafts[status.dataset.v] === undefined ? 'Saved' : 'Not saved';
 }
 
 // ---------- Dialog ----------
@@ -252,7 +252,7 @@ function syncType() {
   $('#priorityF').hidden = form.elements.priority.disabled = !type.builtin;
   $('#push').hidden = form.elements.pushItemId.disabled = form.elements.pushDays.disabled = type.builtin;
   $('#body').hidden = type.away;
-  $('#titleL').textContent = type.away ? 'Keterangan (opsional)' : type.builtin ? 'Nama project' : 'Nama pekerjaan';
+  $('#titleL').textContent = type.away ? 'Note (optional)' : type.builtin ? 'Project name' : 'Work name';
   form.elements.title.required = !type.away;
   const { start, end } = form.elements;
   if (type.away && start.value && end.value) form.elements.pushDays.value = Math.max(1, workdays(start.value, end.value, []));
@@ -512,7 +512,7 @@ document.addEventListener('input', (ev) => {
   if (ev.target.id === 'newAction') pages.meet.view.newAction = ev.target.value;
   if (ev.target.id === 'note') {
     pages.meet.view.drafts[ev.target.dataset.v] = ev.target.value;
-    $('#noteStatus').textContent = 'Belum tersimpan';
+    $('#noteStatus').textContent = 'Not saved';
     clearTimeout(noteTimer);
     noteTimer = setTimeout(saveNotes, 600);
   }
@@ -534,7 +534,7 @@ function showPick(track, a, b) {
   const { start, days } = range(), from = Math.min(a, b), n = Math.abs(a - b) + 1;
   ghost.style.left = `${from / days * 100}%`;
   ghost.style.width = `${n / days * 100}%`;
-  ghost.innerHTML = `<span>${fmt(addDays(start, from))}${n > 1 ? ` sampai ${fmt(addDays(start, from + n - 1))}` : ''}</span>`;
+  ghost.innerHTML = `<span>${fmt(addDays(start, from))}${n > 1 ? ` to ${fmt(addDays(start, from + n - 1))}` : ''}</span>`;
   track.append(ghost);
 }
 const trackUnder = (ev) => (ev.target.closest?.('.bar, .away') ? null : ev.target.closest?.('.track[data-eng]'));

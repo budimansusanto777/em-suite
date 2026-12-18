@@ -53,7 +53,7 @@ CREATE TABLE actions (
   id INTEGER PRIMARY KEY AUTOINCREMENT, engineer_id INTEGER NOT NULL REFERENCES engineers(id), text TEXT NOT NULL,
   from_meeting_id INTEGER NOT NULL REFERENCES meetings(id), done_meeting_id INTEGER REFERENCES meetings(id)
 );
-INSERT INTO types (name, color, away, builtin) VALUES ('OKR', '#0f5c4d', 0, 1), ('Adhoc', '#d39a2d', 0, 0), ('Cuti', '#66788a', 1, 0);
+INSERT INTO types (name, color, away, builtin) VALUES ('OKR', '#0f5c4d', 0, 1), ('Adhoc', '#d39a2d', 0, 0), ('Leave', '#66788a', 1, 0);
 PRAGMA user_version = 1;
 `;
 
@@ -95,7 +95,7 @@ export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS];
 /** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {
   const stamp = new Date().toISOString().replace(/[-:.Z]/g, '').replace('T', '-');
-  const dir = join(dirname(path), 'backups'), copy = join(dir, `sebelum-versi-${version}-${stamp}.db`);
+  const dir = join(dirname(path), 'backups'), copy = join(dir, `before-version-${version}-${stamp}.db`);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   db.prepare('VACUUM INTO ?').run(`${copy}.partial`);
   renameSync(`${copy}.partial`, copy);
@@ -106,7 +106,7 @@ export function openDb(path) {
   db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL;');
   const version = db.prepare('PRAGMA user_version').get().user_version, latest = UPGRADES.length;
   try {
-    if (version > latest) throw new Error('Database ini dibuat oleh versi EM-Suite yang lebih baru. Perbarui EM-Suite dulu.');
+    if (version > latest) throw new Error('This database was made by a newer EM-Suite. Update EM-Suite first.');
     if (version === latest) return db;
     if (version) copyBefore(db, path, latest);
     tx(db, () => UPGRADES.slice(version).forEach((sql) => db.exec(sql)));

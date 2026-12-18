@@ -1,136 +1,136 @@
 # EM-Suite
 
-Web app lokal untuk satu engineering lead: timeline per engineer, progress OKR, 1 on 1 mingguan, dan laporan estimasi dibanding aktual. Aplikasi hanya bisa dibuka dari laptop ini dan tidak mengirim data ke luar.
+A local web app for one engineering lead: a timeline per engineer, OKR progress, weekly 1 on 1s, and a report of estimates against actuals. The app only opens on this laptop and sends no data anywhere.
 
-**Jangan isi data nasabah di sini.** Catatan 1 on 1 juga berisi data pribadi karyawan, jadi jangan bagikan file database atau backup-nya.
+**Do not put customer data in it.** 1 on 1 notes also hold employees' personal data, so do not share the database file or its backups.
 
-## Menjalankan
+## Running
 
-Butuh Node 24 atau lebih baru. Tidak ada paket yang perlu dipasang.
+Needs Node 24 or later. There are no packages to install.
 
 ```bash
 npm start
 ```
 
-Buka http://localhost:4817. Tekan `Ctrl+C` di terminal untuk berhenti.
+Open http://localhost:4817. Press `Ctrl+C` in the terminal to stop.
 
-## Pertama kali
+## First time
 
-1. Di Timeline, buka menu **Kelola**, pilih **Engineer**, lalu isi nama serta tanggal 1 on 1 pertamanya.
-2. Di menu yang sama, pilih **Semester** dan isi tanggal mulai serta akhirnya.
-3. Di halaman OKR, tambah OKR satu per satu. Kode OKR tidak boleh sama, termasuk di semester lain.
-4. Jadwalkan project: klik atau tarik tanggal di baris engineer, atau pilih **Tambah project** di halaman OKR. Satu OKR bisa punya beberapa project dengan engineer berbeda.
+1. On the Timeline, open the **Manage** menu, choose **Engineer**, and fill in each name and the date of their first 1 on 1.
+2. In the same menu, choose **Semester** and fill in its start and end dates.
+3. On the OKR page, add the OKRs one by one. An OKR code must be unique, also across semesters.
+4. Schedule projects: click or drag across dates in an engineer's row, or choose **Add project** on the OKR page. One OKR can have several projects with different engineers.
 
-## Membaca batang
+## Reading the bars
 
-Batang jadwal dibaca dengan cara yang sama di semua halaman. Garis tebal tegak adalah hari ini, dan kolom abu-abu adalah akhir pekan.
+Bars read the same way on every page. The thick vertical line is today, and the grey columns are weekends.
 
-- Isi batang adalah progress, bukan tanggal. Kalau isinya berhenti jauh sebelum garis hari ini, project itu tertinggal.
-- Arsir merah adalah hari yang lewat dari rencana awal. Arsir abu-abu tegak adalah mundur karena cuti atau deprio.
-- Arsir hitam berarti blocked, garis putus-putus berarti deprio, dan warna pudar berarti selesai.
+- The fill of a bar is progress, not dates. If the fill stops well before today's line, the project is behind.
+- Red hatching is days past the original plan. Grey vertical hatching is a delay caused by leave or deprio.
+- Black hatching means blocked, a dashed line means deprio, and a faded bar means done.
 
-Tombol **Mode gelap** di kanan atas mengganti tema. Pilihannya diingat di browser itu.
+The **Dark mode** button at the top right switches the theme. The choice is remembered in that browser.
 
-## Setiap minggu
+## Every week
 
-1. Buka halaman **1 on 1** dan pilih engineer-nya.
-2. Centang langkah yang sudah selesai, lalu pilih hasil setiap pekerjaan:
-   - **Sesuai**: sudah dibahas dan tidak ada perubahan.
-   - **Meleset**: isi target baru, beserta alasan atau jadwal yang menggesernya.
-   - **Selesai**: isi tanggal selesainya.
-3. Centang action item yang sudah beres dan tambah yang baru. Catatan tersimpan sendiri.
-4. Pilih **Selesaikan 1 on 1**. Action item yang belum beres terbawa ke pertemuan berikutnya. Pertemuan yang sudah ditutup tidak bisa diubah.
+1. Open the **1 on 1** page and choose the engineer.
+2. Tick the steps that are done, then choose an outcome for each piece of work:
+   - **On track**: discussed, nothing changed.
+   - **Slipped**: fill in the new target, with a reason or the schedule that pushed it back.
+   - **Done**: fill in the date it was done.
+3. Tick the action items that are finished and add new ones. Notes save on their own.
+4. Choose **Finish 1 on 1**. Open action items carry over to the next meeting. A closed meeting cannot be changed.
 
-Adhoc dan cuti ditambahkan dari Timeline. Kalau menggeser project, pilih project-nya di **Menggeser project** supaya penyebabnya tercatat.
+Adhoc work and leave are added from the Timeline. When one pushes back a project, choose that project under **Pushes back project** so the cause is recorded.
 
-## Priority project
+## Project priority
 
-Setiap project punya priority **High**, **Normal**, atau **Low**. Bawaannya Normal. Ganti lewat **Ubah isi** di detail pekerjaan. Di halaman OKR dan Dashboard, project High tampil paling atas di grupnya. Di halaman OKR, project yang sudah selesai selalu paling bawah. Priority tidak memengaruhi progress atau kondisi.
+Every project has a priority: **High**, **Normal**, or **Low**. Normal is the default. Change it with **Edit details** in the work detail. On the OKR and Dashboard pages, High projects show first in their group. On the OKR page, finished projects always show last. Priority does not affect progress or condition.
 
-## Status project
+## Project status
 
-Status mengikuti tanggal: **Belum mulai**, **Ongoing**, lalu **Selesai**. Dua status lain dipilih sendiri lewat **Ubah status**, di detail pekerjaan atau di halaman 1 on 1, dan wajib diberi alasan:
+Status follows the dates: **Not started**, **Ongoing**, then **Done**. Two other statuses are set by hand with **Change status**, in the work detail or on the 1 on 1 page, and need a reason:
 
-- **Blocked**: tertahan pihak lain. Target tetap berlaku, jadi project masih bisa tertinggal atau meleset.
-- **Deprio**: sengaja ditunda. Project keluar dari persentase, tertinggal, dan meleset. Targetnya tidak bisa diubah sampai dilanjutkan.
+- **Blocked**: held up by someone else. The target still counts, so the project can still fall behind or slip.
+- **Deprio**: put off on purpose. The project is left out of progress, behind, and slipped. Its target cannot change until it resumes.
 
-Saat project deprio dilanjutkan, isi target barunya. Mundurnya tercatat karena deprio, bukan meleset. Keterlambatan dari sebelum deprio tetap dihitung. Kalau target barunya salah, pilih **Batalkan perubahan terakhir** di detail pekerjaan: project kembali deprio dan bisa dilanjutkan lagi dengan target yang benar.
+When a deprio project resumes, fill in its new target. The delay is recorded as deprio, not as slipped. Lateness from before the deprio still counts. If the new target is wrong, choose **Undo last change** in the work detail: the project goes back to deprio and can be resumed again with the right target.
 
 ## Follow Up
 
-Halaman **Follow Up** mengumpulkan semua yang perlu ditindaklanjuti, ke engineer maupun ke orang lain. Pilih **Tambah follow up**, lalu isi untuk siapa. Tenggat dan project boleh kosong. Daftarnya bisa dikelompokkan per tenggat atau per orang. Baris yang dicentang tetap terlihat sampai tampilannya diganti.
+The **Follow Up** page gathers everything that needs following up, with engineers or with anyone else. Choose **Add follow up**, then fill in who it is for. The due date and project are optional. The list can be grouped by due date or by person. A ticked row stays in sight until the view changes.
 
-Action item 1 on 1 ikut tampil di sini dan bisa diberi tenggat serta project. Kalau dicentang, selesainya tercatat di 1 on 1 yang sedang terbuka. Setelah 1 on 1 itu ditutup, action item-nya tidak bisa diubah lagi.
+1 on 1 action items show here too and can get a due date and a project. Ticking one records it as done in the open 1 on 1. Once that 1 on 1 is closed, the action item cannot change.
 
-Follow up milik satu project juga tampil di detail project itu.
+Follow ups that belong to a project also show in that project's detail.
 
-## Hasil project
+## Project results
 
-Saat menandai project selesai, isi **Hasil** dengan apa yang berubah setelah project itu. Boleh dikosongkan dan diisi nanti lewat **Isi hasil**. Hasil tampil di detail project, halaman OKR, dan Laporan. Adhoc tidak punya hasil.
+When you mark a project done, fill in **Result** with what changed because of it. It can stay empty and be filled in later with **Add result**. The result shows in the project detail, on the OKR page, and in the Report. Adhoc work has no result.
 
 ## Dashboard
 
-Dashboard merangkum project OKR per semester dan per engineer. Adhoc tidak ikut dihitung. Project yang perlu perhatian tampil paling atas beserta sebabnya. Klik tombol status, misalnya **Blocked**, untuk menyaring daftar semua project di bawahnya. Klik sekali lagi untuk melepas saringannya.
+The Dashboard sums up OKR projects per semester and per engineer. Adhoc work is not counted. Projects that need attention show at the top with their cause. Click a status button, such as **Blocked**, to filter the list of all projects below it. Click it again to clear the filter.
 
-## Laporan
+## Report
 
-Laporan langsung berubah saat semester, tanggal, atau engineer diganti.
+The Report updates as soon as the semester, dates, or engineer change.
 
-## Arti kondisi
+## Conditions
 
-Progress dihitung dari checklist. Waktu terpakai adalah hari kerja yang sudah berjalan dibagi estimasi.
+Progress is counted from the checklist. Time used is the workdays that have passed divided by the estimate.
 
-| Kondisi | Arti |
+| Condition | Meaning |
 |---|---|
-| Meleset | Target sudah lewat, atau mundur dari rencana awal karena selain cuti dan deprio |
-| Tertinggal | Waktu terpakai minimal 20 poin di atas progress |
-| Belum ada checklist | Sudah mulai, tetapi progress tidak bisa dihitung |
-| Sesuai | Berjalan sesuai rencana |
-| Belum mulai | Tanggal mulainya setelah hari ini |
-| Deprio | Sengaja ditunda, jadi tidak dihitung |
-| Selesai | Sudah punya tanggal selesai |
+| Slipped | The target has passed, or moved back from the original plan for a reason other than leave or deprio |
+| Behind | Time used is at least 20 points ahead of progress |
+| No checklist | Started, but progress cannot be counted |
+| On track | Running to plan |
+| Not started | The start date is after today |
+| Deprio | Put off on purpose, so not counted |
+| Done | Has a done date |
 
-Kondisi OKR mengikuti project yang paling bermasalah. Project deprio diabaikan selama masih ada project lain yang berjalan. Target yang mundur karena cuti atau deprio diberi keterangan, tetapi tidak dihitung Meleset.
+An OKR takes the condition of its worst project. Deprio projects are ignored while another project is still running. A target that moved because of leave or deprio gets a note, but does not count as Slipped.
 
-Hari kerja adalah Senin sampai Jumat. Libur nasional tidak dikenali otomatis, jadi catat sebagai jadwal berjenis Cuti untuk setiap engineer.
+Workdays are Monday to Friday. Public holidays are not known to the app, so record them as Leave for each engineer.
 
-## Data dan backup
+## Data and backups
 
-Semua data ada di `~/Library/Application Support/EM-Suite/`:
+All data lives in `~/Library/Application Support/EM-Suite/`:
 
-- `em-suite.db` adalah database-nya.
-- `backups/` berisi salinan harian. Backup dibuat saat aplikasi dijalankan, dan 14 terakhir disimpan. Aplikasi yang dibiarkan menyala berhari-hari tidak membuat backup baru.
-- `backups/sebelum-versi-….db` dibuat tepat sebelum database diperbarui ke versi baru, misalnya versi 3 untuk priority dan versi 4 untuk follow up dan hasil project. File ini tidak ikut terhapus.
+- `em-suite.db` is the database.
+- `backups/` holds daily copies. A backup is made when the app starts, and the last 14 are kept. An app left running for days makes no new backup.
+- `backups/before-version-….db` is made right before the database is upgraded to a new version, for example version 3 for priority and version 4 for follow ups and project results. These files are never deleted. Older copies are named `sebelum-versi-….db`.
 
-### Memulihkan backup
+### Restoring a backup
 
-1. Hentikan aplikasi dengan `Ctrl+C`.
-2. Masuk ke folder data:
+1. Stop the app with `Ctrl+C`.
+2. Go to the data folder:
 
    ```bash
    cd ~/Library/Application\ Support/EM-Suite
    ```
 
-3. Simpan dulu database yang sekarang ke folder baru bertanggal. Kalau langkah ini gagal, jangan lanjut:
+3. Move the current database into a new dated folder first. If this step fails, stop here:
 
    ```bash
-   d="sebelum-pulih-$(date +%Y%m%d-%H%M%S)" && mkdir "$d" && mv em-suite.db* "$d"/
+   d="before-restore-$(date +%Y%m%d-%H%M%S)" && mkdir "$d" && mv em-suite.db* "$d"/
    ```
 
-4. Salin backup yang dipilih. Ganti tanggalnya. Perintah ini tidak menimpa database yang masih ada:
+4. Copy the backup you chose. Change the date. This command does not overwrite a database that is still there:
 
    ```bash
    cp -n backups/em-suite-2026-12-15.db em-suite.db
    ```
 
-5. Jalankan lagi dengan `npm start` dari folder EM-Suite.
+5. Start the app again with `npm start` from the EM-Suite folder.
 
-## Pengembangan
+## Development
 
 ```bash
 npm test
 ```
 
-Tes memakai folder sementara dan tidak menyentuh data asli. Untuk mencoba aplikasi dengan data terpisah, jalankan `EM_SUITE_DATA=/folder/lain npm start`.
+Tests use a temporary folder and never touch the real data. To try the app with separate data, run `EM_SUITE_DATA=/another/folder npm start`.
 
-Desain ada di [docs/superpowers/specs](docs/superpowers/specs/2026-12-15-em-suite-design.md).
+The design is in [docs/superpowers/specs](docs/superpowers/specs/2026-12-15-em-suite-design.md).

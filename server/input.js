@@ -1,6 +1,6 @@
 import { InputError } from './db.js';
 
-const GONE = 'Data ini sudah dihapus. Muat ulang halaman.';
+const GONE = 'This data was deleted. Reload the page.';
 
 export function text(value, field, message, row) {
   const clean = String(value ?? '').trim();
@@ -12,7 +12,7 @@ export function date(value, field, row) {
   const valid = /^20\d{2}-\d{2}-\d{2}$/.test(value ?? '')
     && !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
     && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
-  if (!valid) throw new InputError('Isi tanggal yang benar.', field, row);
+  if (!valid) throw new InputError('Enter a valid date.', field, row);
   return value;
 }
 
@@ -32,6 +32,6 @@ export function existing(db, table, id) {
 /** The id of an OKR project, or null when none was chosen. */
 export function projectId(db, id, field) {
   if (!id) return null;
-  if (!existing(db, 'items', id).okr_id) throw new InputError('Pilih project OKR.', field);
+  if (!existing(db, 'items', id).okr_id) throw new InputError('Choose an OKR project.', field);
   return id;
 }

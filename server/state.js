@@ -1,4 +1,4 @@
-const byNumber = new Intl.Collator('id', { numeric: true });
+const byNumber = new Intl.Collator('en', { numeric: true });
 
 function groupBy(rows, key) {
   const groups = new Map();

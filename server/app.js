@@ -38,17 +38,17 @@ async function readBody(req) {
     size += chunk.length;
     if (size <= MAX_BODY) chunks.push(chunk);
   }
-  if (size > MAX_BODY) throw new HttpError(413, 'Isian terlalu besar.');
+  if (size > MAX_BODY) throw new HttpError(413, 'The request is too large.');
   try {
     return JSON.parse(Buffer.concat(chunks).toString('utf8'));
   } catch {
-    throw new HttpError(400, 'Permintaan tidak bisa dibaca.');
+    throw new HttpError(400, 'The request could not be read.');
   }
 }
 
 function run(db, body, today) {
   const command = COMMANDS.get(body?.name);
-  if (!command) throw new HttpError(400, 'Perintah tidak dikenal.');
+  if (!command) throw new HttpError(400, 'Unknown command.');
   const args = body.args ?? {};
   tx(db, () => {
     command(db, args, today);
@@ -63,33 +63,33 @@ async function staticFile(url) {
   try {
     path = decodeURIComponent(new URL(url, 'http://localhost').pathname);
   } catch {
-    throw new HttpError(404, 'Tidak ditemukan.');
+    throw new HttpError(404, 'Not found.');
   }
   const base = path.startsWith('/shared/') ? join(ROOT, 'shared') : join(ROOT, 'public');
   const file = path.startsWith('/shared/') ? join(ROOT, path) : join(base, path === '/' ? 'index.html' : path);
   const type = MIME[extname(file)];
-  if (!type || path.includes('\0') || !file.startsWith(base + sep)) throw new HttpError(404, 'Tidak ditemukan.');
+  if (!type || path.includes('\0') || !file.startsWith(base + sep)) throw new HttpError(404, 'Not found.');
   try {
     return { type, body: await readFile(file) };
   } catch {
-    throw new HttpError(404, 'Tidak ditemukan.');
+    throw new HttpError(404, 'Not found.');
   }
 }
 
 export function createApp(db, { now = () => new Date() } = {}) {
   async function handle(req) {
     const hosts = ['localhost', '127.0.0.1'].map((name) => `${name}:${req.socket.localPort}`);
-    if (!hosts.includes(req.headers.host)) throw new HttpError(403, 'Alamat ini tidak diizinkan.');
+    if (!hosts.includes(req.headers.host)) throw new HttpError(403, 'This address is not allowed.');
     const route = `${req.method} ${req.url}`;
     if (route === 'GET /api/state') return { json: readState(db) };
     if (route === 'POST /api/command') {
-      if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'Asal permintaan tidak diizinkan.');
-      if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Isi harus JSON.');
+      if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
+      if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'The body must be JSON.');
       run(db, await readBody(req), todayLocal(now()));
       return { json: readState(db) };
     }
     if (req.method === 'GET') return staticFile(req.url);
-    throw new HttpError(404, 'Tidak ditemukan.');
+    throw new HttpError(404, 'Not found.');
   }
 
   return createServer(async (req, res) => {
@@ -106,7 +106,7 @@ export function createApp(db, { now = () => new Date() } = {}) {
       } else {
         console.error(error);
         status = 500;
-        result = { json: { error: 'Gagal menyimpan. Coba lagi.' } };
+        result = { json: { error: 'Could not save. Try again.' } };
       }
     }
     const body = result.json ? JSON.stringify(result.json) : result.body;

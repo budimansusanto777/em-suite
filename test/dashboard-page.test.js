@@ -12,88 +12,88 @@ const ids = (html) => [...html.matchAll(/data-act="detail" data-v="(\d+)"/g)].ma
 const rows = (html) => ids(html.split('<table>')[1] ?? '');
 const urgent = (html) => ids(html.split('<table>')[0]);
 
-test('angka keseluruhan, hanya project OKR', () => {
+test('overall numbers, OKR projects only', () => {
   const html = render(sampleState());
   // Steps: 2/3, 2/4, 1/3, 1/3. Item 3 has no checklist. Adhoc items 2 and 5 are left out.
-  assert.equal(heading(html), 'Progress 46%, 1 project meleset, 2 tertinggal');
-  assert.match(html, /6 dari 13 langkah checklist selesai\. 1 project tanpa checklist belum terhitung\. 1 OKR belum punya project\./);
-  assert.deepEqual(['Selesai', 'Ongoing', 'Blocked', 'Belum mulai', 'Deprio'].map((k) => count(html, k)), [0, 4, 0, 1, 0]);
+  assert.equal(heading(html), 'Progress 46%, 1 project slipped, 2 behind');
+  assert.match(html, /6 of 13 checklist steps done\. 1 project without a checklist not counted yet\. 1 OKR without a project yet\./);
+  assert.deepEqual(['Done', 'Ongoing', 'Blocked', 'Not started', 'Deprio'].map((k) => count(html, k)), [0, 4, 0, 1, 0]);
   assert.deepEqual(rows(html).sort(), [1, 10, 3, 4, 6]);
 });
 
-test('yang perlu perhatian tampil paling atas, meleset dulu, dengan alasannya', () => {
+test('what needs attention shows at the top, slipped first, with its reason', () => {
   const html = render(sampleState());
   assert.deepEqual(urgent(html), [1, 6, 4]);
-  assert.match(html, /Tergeser Adhoc: Perbaiki laporan harian/);
-  assert.match(html, /Baru 1 dari 3 langkah selesai, waktu terpakai 64%/);
+  assert.match(html, /Pushed back by Adhoc: Fix the daily report/);
+  assert.match(html, /Only 1 of 3 steps done, time used 64%/);
   assert.ok(html.indexOf('board alert') < html.indexOf('<table>'));
 });
 
-test('alasan blocked disebut di daftar perhatian, dan pergeseran yang dibatalkan tidak', () => {
+test('the blocked reason shows in the attention list, and a cancelled push does not', () => {
   const state = sampleState(), item = state.items.find((i) => i.id === 1);
-  hold(item, 'blocked', 'Tunggu <vendor>');
+  hold(item, 'blocked', 'Waiting for <vendor>');
   item.history[0].cancelled = true;
   const list = render(state).split('<table>')[0];
-  assert.match(list, /Blocked sejak 9 Des: Tunggu &lt;vendor&gt;/);
-  assert.doesNotMatch(list, /Tergeser Adhoc/);
+  assert.match(list, /Blocked since 9 Dec: Waiting for &lt;vendor&gt;/);
+  assert.doesNotMatch(list, /Pushed back by Adhoc/);
 });
 
-test('tanpa masalah, daftar perhatian tidak ada', () => {
+test('without problems, there is no attention list', () => {
   const state = sampleState();
   state.items = state.items.filter((i) => i.id === 10);
-  assert.equal(heading(render(state)), 'Progress 33%, tidak ada yang tertinggal');
+  assert.equal(heading(render(state)), 'Progress 33%, nothing behind');
   assert.deepEqual(urgent(render(state)), []);
 });
 
-test('deprio keluar dari persentase, tertinggal, dan meleset', () => {
+test('deprio is left out of the percent, behind and slipped', () => {
   const state = sampleState();
-  hold(state.items.find((i) => i.id === 1), 'deprio', 'Fokus <lain>');
+  hold(state.items.find((i) => i.id === 1), 'deprio', 'Other <focus>');
   const html = render(state);
-  assert.equal(heading(html), 'Progress 44%, 2 project tertinggal');
+  assert.equal(heading(html), 'Progress 44%, 2 projects behind');
   assert.deepEqual(['Deprio', 'Ongoing'].map((k) => count(html, k)), [1, 3]);
   assert.deepEqual(urgent(html), [6, 4]);
-  assert.match(html, /1 project deprio tidak dihitung/);
-  assert.match(html, /Fokus &lt;lain&gt;, sejak 9 Des/);
+  assert.match(html, /1 deprio project not counted/);
+  assert.match(html, /Other &lt;focus&gt;, since 9 Dec/);
 });
 
-test('menyaring tabel menurut status', () => {
-  assert.deepEqual(rows(render(sampleState(), { filter: 'Belum mulai' })), [3]);
-  assert.match(render(sampleState(), { filter: 'Blocked' }), /Tidak ada project dengan status ini/);
+test('filtering the table by status', () => {
+  assert.deepEqual(rows(render(sampleState(), { filter: 'Not started' })), [3]);
+  assert.match(render(sampleState(), { filter: 'Blocked' }), /No projects with this status/);
   assert.match(render(sampleState(), { filter: 'Ongoing' }), /data-v="Ongoing" aria-pressed="true"/);
 });
 
-test('menyaring menurut engineer mengubah semua angka', () => {
+test('filtering by engineer changes all numbers', () => {
   const html = render(sampleState(), { engineerId: 3 });
-  assert.equal(heading(html), 'Progress 50%, 1 project tertinggal');
+  assert.equal(heading(html), 'Progress 50%, 1 project behind');
   assert.deepEqual(rows(html).sort(), [10, 6]);
-  assert.doesNotMatch(html, /OKR belum punya project/);
+  assert.doesNotMatch(html, /OKR without a project yet/);
 });
 
-test('batang per engineer memakai skala yang sama dan jumlahnya tertulis', () => {
+test('the bars per engineer use the same scale and show their counts', () => {
   const html = render(sampleState());
   assert.deepEqual([...html.matchAll(/class="stack thin" style="width:([\d.]+)%"/g)].map((m) => Number(m[1])), [100, 50, 100]);
-  assert.match(html, /Engineer A.*1 Ongoing, 1 Belum mulai/s);
+  assert.match(html, /Engineer A.*1 Ongoing, 1 Not started/s);
 });
 
-test('semester atau engineer yang sudah dihapus kembali ke semua', () => {
+test('a deleted semester or engineer falls back to all', () => {
   const html = render(sampleState(), { semesterId: 99, engineerId: 99 });
   assert.equal(rows(html).length, 5);
-  assert.match(html, /2 OKR belum punya project/);
+  assert.match(html, /2 OKRs without a project yet/);
 });
 
-test('belum ada project', () => {
-  assert.equal(heading(render(emptyState(), { semesterId: null })), 'Belum ada project OKR');
-  assert.equal(heading(render(sampleState(), { semesterId: 2 })), 'Belum ada project di pilihan ini');
+test('no projects yet', () => {
+  assert.equal(heading(render(emptyState(), { semesterId: null })), 'No OKR projects yet');
+  assert.equal(heading(render(sampleState(), { semesterId: 2 })), 'No projects in this selection');
   assert.doesNotMatch(render(emptyState(), { semesterId: null }), /NaN|undefined/);
 });
 
-test('semua project tanpa checklist: progress tidak bisa dihitung', () => {
+test('all projects without a checklist: progress cannot be counted', () => {
   const state = sampleState();
   state.items.forEach((i) => { i.steps = []; });
-  assert.match(heading(render(state)), /^Progress belum bisa dihitung, /);
+  assert.match(heading(render(state)), /^Progress cannot be counted yet, /);
 });
 
-test('project tiap engineer urut menurut priority', () => {
+test('projects of each engineer sort by priority', () => {
   const state = sampleState();
   assert.deepEqual(rows(render(state, { engineerId: 1 })), [1, 3]);
   state.items.find((i) => i.id === 3).priority = 'high';

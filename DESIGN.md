@@ -1,35 +1,35 @@
-# Arah desain EM-Suite
+# EM-Suite design direction
 
-Alat kerja harian untuk satu engineering lead. Dipakai untuk melihat siapa mengerjakan apa, dan apa yang akan lewat target.
+A daily work tool for one engineering lead. Used to see who works on what, and what is about to miss its target.
 
-**Bentuk:** papan jadwal tim. Tenang, teliti, terus terang.
+**Shape:** a team schedule board. Calm, precise, plain-spoken.
 
-**Dial:** ENERGY 1 / RHYTHM 2 / MOTION 1
+**Dials:** ENERGY 1 / RHYTHM 2 / MOTION 1
 
-## Ciri khas
+## Signature
 
-Semua halaman yang bicara soal waktu memakai penggaris tanggal yang sama, dengan satu garis tegak "Hari ini".
+Every page that talks about time uses the same date ruler, with one vertical "Today" line.
 
-Batang menunjukkan rentang kerja. Isinya menunjukkan progress. Kalau isi batang belum sampai garis hari ini, pekerjaannya di belakang waktu.
+A bar shows the span of the work. Its fill shows progress. If the fill has not reached today's line, the work is behind.
 
-## Keputusan dan alasannya
+## Decisions and why
 
-| Keputusan | Alasan |
+| Decision | Why |
 |---|---|
-| Penggaris tanggal di Timeline, OKR, Dashboard, 1 on 1, dan Follow Up | Pertanyaan utamanya selalu sama: di mana posisi kita terhadap hari ini |
-| Laporan tetap tabel biasa | Angkanya dibaca teliti, bukan dilihat sekilas |
-| Latar hijau keabuan | Sudah menjadi identitas aplikasi dan nyaman dilihat lama |
-| Hijau untuk pekerjaan OKR dan tombol utama | OKR adalah pekerjaan utama |
-| Kuning hanya untuk Adhoc | Pekerjaan di luar rencana harus langsung terlihat |
-| Merah hanya untuk terlambat | Merah selalu berarti perlu tindakan |
-| Blocked memakai pola garis, bukan warna baru | Tetap terbaca tanpa membedakan warna |
-| Tertinggal memakai teks tebal | Belum terlambat, jadi belum merah |
-| Avenir Next, ukuran 13, 15, 18, dan 26 px | Sudah dipakai aplikasi dan angkanya mudah dibaca |
-| Sudut 4 px, tanpa bayangan kecuali dialog dan menu | Papan jadwal itu datar. Bayangan berarti ada di atas halaman |
-| Jarak kelipatan 4 px | Supaya baris di semua halaman sejajar |
-| Tema terang bawaan, dengan tombol mode gelap | Dipakai sepanjang hari, jadi pengguna yang memilih |
-| Tanpa ikon dan animasi hiasan | Teks sudah cukup jelas |
+| Date ruler on Timeline, OKR, Dashboard, 1 on 1, and Follow Up | The main question is always the same: where are we against today |
+| The Report stays a plain table | Its numbers are read closely, not glanced at |
+| Grey-green background | It is already the app's identity and easy to look at for long |
+| Green for OKR work and the main button | OKRs are the main work |
+| Yellow only for Adhoc | Unplanned work must stand out at once |
+| Red only for late | Red always means action is needed |
+| Blocked uses a stripe pattern, not a new color | Still readable without telling colors apart |
+| Behind uses bold text | Not late yet, so not red yet |
+| Avenir Next, sizes 13, 15, 18, and 26 px | Already used by the app, and its numbers are easy to read |
+| 4 px corners, no shadow except dialogs and menus | A schedule board is flat. A shadow means it sits above the page |
+| Spacing in multiples of 4 px | So rows line up on every page |
+| Light theme by default, with a dark mode button | It is used all day, so the user chooses |
+| No icons or decorative animation | The text is clear enough |
 
-## Teks
+## Text
 
-Judul halaman berisi keadaan hari ini, bukan nama menu. Judul, label, dan tombol tanpa titik di akhir.
+A page title states today's situation, not the menu name. Titles, labels, and buttons have no full stop at the end. Interface text is in English.

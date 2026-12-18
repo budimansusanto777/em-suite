@@ -14,11 +14,11 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'ems-'));
   dir = join(root, 'backups');
   db = openDb(join(root, 'a.db'));
-  saveOkr(db, { code: 'OKR-1', name: 'Satu', semesterId: null });
+  saveOkr(db, { code: 'OKR-1', name: 'One', semesterId: null });
 });
 afterEach(() => { db.close(); rmSync(root, { recursive: true }); });
 
-test('satu backup per hari, isinya sama', () => {
+test('one backup per day, with the same content', () => {
   const path = backupDaily(db, dir, '2026-12-15');
   assert.equal(path, join(dir, 'em-suite-2026-12-15.db'));
   assert.equal(backupDaily(db, dir, '2026-12-15'), null);
@@ -28,13 +28,13 @@ test('satu backup per hari, isinya sama', () => {
   copy.close();
 });
 
-test('hanya 14 backup terbaru yang disimpan', () => {
+test('only the 14 newest backups are kept', () => {
   backupDaily(db, dir, '2026-12-01');
-  writeFileSync(join(dir, 'catatan-saya.txt'), 'x');
+  writeFileSync(join(dir, 'my-notes.txt'), 'x');
   for (let n = 1; n < 15; n++) backupDaily(db, dir, addDays('2026-12-01', n));
   const files = readdirSync(dir).sort();
   assert.equal(files.filter((f) => f.endsWith('.db')).length, 14);
   assert.ok(!files.includes('em-suite-2026-12-01.db'));
   assert.ok(files.includes('em-suite-2026-12-15.db'));
-  assert.ok(files.includes('catatan-saya.txt'));
+  assert.ok(files.includes('my-notes.txt'));
 });

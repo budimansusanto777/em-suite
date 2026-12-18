@@ -40,7 +40,7 @@ const send = (payload, headers = {}) => call('POST', '/api/command', {
 const state = async () => (await call('GET', '/api/state')).json();
 const ENG = { name: 'saveEngineers', args: { list: [{ name: 'A', active: true, meetingDate: '2026-12-15' }] } };
 
-test('membaca dan mengubah data', async () => {
+test('reads and changes data', async () => {
   assert.equal((await state()).types.length, 3);
   const res = await send(ENG);
   assert.equal(res.status, 200);
@@ -48,27 +48,27 @@ test('membaca dan mengubah data', async () => {
   assert.deepEqual(res.json(), await state());
 });
 
-test('galat isian menyebut kolomnya', async () => {
+test('an input error names its field', async () => {
   const res = await send({ name: 'saveOkr', args: { code: '', name: 'x', semesterId: null } });
   assert.equal(res.status, 400);
-  assert.deepEqual(res.json(), { error: 'Kode wajib diisi.', field: 'code' });
+  assert.deepEqual(res.json(), { error: 'Code is required.', field: 'code' });
 });
 
-test('perintah tidak dikenal dan isi rusak ditolak', async () => {
-  for (const name of ['hapusSemua', 'constructor', '__proto__', undefined]) assert.equal((await send({ name, args: {} })).status, 400);
+test('unknown commands and broken bodies are rejected', async () => {
+  for (const name of ['deleteAll', 'constructor', '__proto__', undefined]) assert.equal((await send({ name, args: {} })).status, 400);
   const broken = await call('POST', '/api/command', { headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: '{' });
   assert.equal(broken.status, 400);
   assert.equal((await call('POST', '/api/command', { headers: { 'Content-Type': 'application/json', Origin: `http://localhost:${port}` }, body: 'null' })).status, 400);
 });
 
-test('galat tak terduga tidak membocorkan rinciannya', async (t) => {
+test('an unexpected error does not leak its details', async (t) => {
   t.mock.method(console, 'error', () => {});
   const res = await send({ name: 'saveEngineers', args: {} });
   assert.equal(res.status, 500);
-  assert.deepEqual(res.json(), { error: 'Gagal menyimpan. Coba lagi.' });
+  assert.deepEqual(res.json(), { error: 'Could not save. Try again.' });
 });
 
-test('host dan asal yang asing ditolak', async () => {
+test('unknown hosts and origins are rejected', async () => {
   assert.equal((await call('GET', '/api/state', { headers: { Host: 'evil.test' } })).status, 403);
   assert.equal((await call('GET', '/', { headers: { Host: `evil.test:${port}` } })).status, 403);
   assert.equal((await send(ENG, { Host: 'evil.test' })).status, 403);
@@ -80,12 +80,12 @@ test('host dan asal yang asing ditolak', async () => {
   assert.equal((await send(ENG, { Host: `127.0.0.1:${port}`, Origin: `http://127.0.0.1:${port}` })).status, 200);
 });
 
-test('jenis isi dan ukuran dibatasi', async () => {
+test('content type and size are limited', async () => {
   assert.equal((await send(ENG, { 'Content-Type': 'text/plain' })).status, 415);
   assert.equal((await send({ name: 'x', args: { note: 'a'.repeat(1024 * 1024 + 1) } })).status, 413);
 });
 
-test('file statis tidak keluar dari folder publik', async () => {
+test('static files do not leave the public folder', async () => {
   const home = await call('GET', '/');
   assert.equal(home.status, 200);
   assert.match(home.headers['content-type'], /text\/html/);
@@ -98,7 +98,7 @@ test('file statis tidak keluar dari folder publik', async () => {
   assert.equal((await call('DELETE', '/api/state')).status, 404);
 });
 
-test('data bertahan setelah server dimatikan', async () => {
+test('data survives a server restart', async () => {
   await send(ENG);
   const before = await state();
   await stop();
@@ -106,7 +106,7 @@ test('data bertahan setelah server dimatikan', async () => {
   assert.deepEqual(await state(), before);
 });
 
-test('perubahan di dalam 1 on 1 ikut tercatat sebagai bahasan', async () => {
+test('changes made inside a 1 on 1 are recorded as topics', async () => {
   await send(ENG);
   await send({ name: 'saveOkr', args: { code: 'OKR-1', name: 'x', semesterId: null } });
   const { engineers: [e], okrs: [o] } = await state();

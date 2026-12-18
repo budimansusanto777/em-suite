@@ -12,46 +12,46 @@ function finished(result = '') {
   return s;
 }
 const find = (s, id) => s.items.find((i) => i.id === id);
-const results = (s, o) => renderReport(s, { from: '2026-12-01', to: '2026-12-14', engineerId: null, ...o }, TODAY).split('<section>').find((part) => part.includes('<h2>Hasil project</h2>'));
+const results = (s, o) => renderReport(s, { from: '2026-12-01', to: '2026-12-14', engineerId: null, ...o }, TODAY).split('<section>').find((part) => part.includes('<h2>Project results</h2>'));
 
-test('halaman OKR menampilkan hasil, atau tombol untuk mengisinya', () => {
-  assert.match(renderOkr(finished('Lebih cepat'), { semesterId: 1 }, TODAY), /Lebih cepat/);
+test('the OKR page shows the result, or a button to add it', () => {
+  assert.match(renderOkr(finished('Shorter wait'), { semesterId: 1 }, TODAY), /Shorter wait/);
   const html = renderOkr(finished(), { semesterId: 1 }, TODAY);
   assert.equal(html.match(/data-act="result"/g).length, 1);
-  assert.match(html, /Hasil belum diisi.*data-act="result" data-v="1"/);
+  assert.match(html, /No result yet.*data-act="result" data-v="1"/);
 });
 
-test('hasil project yang dibuka lagi tidak ditampilkan', () => {
-  const s = finished('Lebih cepat');
+test('the result of a reopened project is not shown', () => {
+  const s = finished('Shorter wait');
   find(s, 1).doneOn = null;
-  assert.doesNotMatch(renderOkr(s, { semesterId: 1 }, TODAY), /Lebih cepat/);
-  assert.doesNotMatch(forms.itemDetail(s, find(s, 1), TODAY), /Lebih cepat|Isi hasil/);
+  assert.doesNotMatch(renderOkr(s, { semesterId: 1 }, TODAY), /Shorter wait/);
+  assert.doesNotMatch(forms.itemDetail(s, find(s, 1), TODAY), /Shorter wait|Add result/);
 });
 
-test('detail project selesai menampilkan hasil', () => {
+test('the detail of a done project shows the result', () => {
   const detail = (s, id) => forms.itemDetail(s, find(s, id), TODAY);
-  assert.match(detail(finished('Lebih cepat'), 1), /Lebih cepat.*Ubah hasil/s);
-  assert.match(detail(finished(), 1), /Belum diisi.*Isi hasil/s);
-  assert.doesNotMatch(detail(finished(), 2), /Isi hasil/); // Adhoc.
+  assert.match(detail(finished('Shorter wait'), 1), /Shorter wait.*Edit result/s);
+  assert.match(detail(finished(), 1), /Not filled in yet.*Add result/s);
+  assert.doesNotMatch(detail(finished(), 2), /Add result/); // Adhoc.
 });
 
-test('form selesai dan form hasil', () => {
-  const s = finished('Lebih cepat');
-  assert.match(forms.finishForm(find(s, 1), TODAY), /name="result"[^>]*>\nLebih cepat<\/textarea>/);
+test('the done form and the result form', () => {
+  const s = finished('Shorter wait');
+  assert.match(forms.finishForm(find(s, 1), TODAY), /name="result"[^>]*>\nShorter wait<\/textarea>/);
   assert.doesNotMatch(forms.finishForm(find(s, 2), TODAY), /name="result"/);
-  assert.match(forms.resultForm(find(s, 1)), /data-form="result" data-id="1".*Lebih cepat/s);
+  assert.match(forms.resultForm(find(s, 1)), /data-form="result" data-id="1".*Shorter wait/s);
 });
 
-test('laporan memuat project OKR yang selesai di rentangnya', () => {
-  const s = finished('Lebih cepat');
-  assert.match(results(s), /Ubah alur approval.*Lebih cepat.*Selesai 11 Des/s);
-  assert.doesNotMatch(results(s), /Perbaiki laporan harian/);
-  assert.match(results(s, { to: '2026-12-10' }), /Tidak ada/);
-  assert.match(results(s, { engineerId: 2 }), /Tidak ada/);
+test('the report lists OKR projects done in its range', () => {
+  const s = finished('Shorter wait');
+  assert.match(results(s), /Change the approval flow.*Shorter wait.*Done 11 Dec/s);
+  assert.doesNotMatch(results(s), /Fix the daily report/);
+  assert.match(results(s, { to: '2026-12-10' }), /None/);
+  assert.match(results(s, { engineerId: 2 }), /None/);
   assert.match(results(finished()), /data-act="result" data-v="1"/);
 });
 
-test('hasil dari pengguna tidak menjadi HTML', () => {
+test('a result typed by the user does not become HTML', () => {
   const s = finished('<img src=x></textarea>');
   for (const html of [renderOkr(s, { semesterId: 1 }, TODAY), results(s), forms.itemDetail(s, find(s, 1), TODAY), forms.resultForm(find(s, 1))]) assert.doesNotMatch(html, /<img/);
 });

@@ -18,12 +18,12 @@ const server = createApp(db);
 
 server.on('error', (error) => {
   if (error.code !== 'EADDRINUSE') throw error;
-  console.error(`EM-Suite mungkin sudah berjalan. Buka ${URL}`);
+  console.error(`EM-Suite may already be running. Open ${URL}`);
   process.exit(1);
 });
 server.listen(PORT, '127.0.0.1', () => {
   backupDaily(db, join(dir, 'backups'), todayLocal());
-  console.log(`EM-Suite berjalan di ${URL}\nTekan Ctrl+C untuk berhenti.`);
+  console.log(`EM-Suite is running at ${URL}\nPress Ctrl+C to stop.`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
