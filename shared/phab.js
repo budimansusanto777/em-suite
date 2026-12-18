@@ -17,11 +17,13 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   const epicItems = items.filter((i) => i.phabChecklist === 'epic' && num(i.phabTask) !== null);
   const linkedEpics = [...new Set(epicItems.map((i) => num(i.phabTask)))].sort((a, b) => a - b);
   const leavesOf = new Map();
+  const leafSet = new Map();
   const treeEpic = new Map();
   for (const epic of linkedEpics) {
     const rows = subtasks.filter((s) => s.epicId === epic);
     leavesOf.set(epic, rows.filter((s) => s.leaf).map((s) => s.taskId).sort((a, b) => a - b));
-    for (const s of rows) if (!treeEpic.has(s.taskId)) treeEpic.set(s.taskId, epic);
+    leafSet.set(epic, new Set(leavesOf.get(epic)));
+    for (const s of rows) treeEpic.set(s.taskId, [...(treeEpic.get(s.taskId) ?? []), epic]);
   }
   const itemTasks = new Set(items.map((i) => num(i.phabTask)).filter((n) => n !== null));
 
@@ -58,11 +60,11 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   }
 
   const hasProject = new Set(epicItems.map((i) => `${i.engineerId}:${num(i.phabTask)}`));
-  const row = (task) => {
+  const row = (task, epic = treeEpic.get(task.id)?.[0]) => {
     const engineerId = engineerByPhid.get(task.ownerPhid) ?? null;
     return {
       task: `T${task.id}`, title: task.title, statusName: task.statusName, engineerId, assigned: Boolean(task.ownerPhid),
-      epic: treeEpic.has(task.id) ? `T${treeEpic.get(task.id)}` : null, createdOn: day(task.createdOn), modifiedOn: day(task.modifiedOn),
+      epic: epic === undefined ? null : `T${epic}`, createdOn: day(task.createdOn), modifiedOn: day(task.modifiedOn),
     };
   };
   const order = (rows) => rows.sort((a, b) => a.createdOn.localeCompare(b.createdOn) || num(a.task) - num(b.task));
@@ -73,8 +75,8 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
     if (!task.open || hiddenIds.has(task.id) || pinned.has(task.id)) continue;
     const engineerId = engineerByPhid.get(task.ownerPhid);
     if (treeEpic.has(task.id)) {
-      const leaf = leavesOf.get(treeEpic.get(task.id)).includes(task.id);
-      if (leaf && (engineerId === undefined || !hasProject.has(`${engineerId}:${treeEpic.get(task.id)}`))) noAssignee.push(row(task));
+      const leafEpics = treeEpic.get(task.id).filter((e) => leafSet.get(e).has(task.id));
+      if (leafEpics.length && leafEpics.every((e) => engineerId === undefined || !hasProject.has(`${engineerId}:${e}`))) noAssignee.push(row(task, leafEpics[0]));
     } else if (engineerId !== undefined && !itemTasks.has(task.id)) outside.push(row(task));
   }
   const hiddenRows = hidden.filter((h) => taskById.has(h.taskId)).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));

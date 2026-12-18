@@ -120,3 +120,52 @@ test('steps come from the copy even when not configured', () => {
   assert.equal(state.items[0].phabLast.task, 'T1001');
   assert.ok(!JSON.stringify(state).includes('PHID-USER-a'));
 });
+
+const leafIn = (epicId, taskId) => ({ epicId, taskId, depth: 1, leaf: true });
+const twoTrees = (o = {}) => world({
+  items: [
+    { id: 1, engineerId: 1, phabTask: 'T1000', phabChecklist: 'epic', steps: [] },
+    { id: 2, engineerId: 2, phabTask: 'T1500', phabChecklist: 'epic', steps: [] },
+  ],
+  tasks: [task(1000), task(1500), task(3001, { ownerPhid: B })],
+  subtasks: [leafIn(1000, 3001), leafIn(1500, 3001)], ...o,
+});
+
+test('a task in two trees is mapped when the owner has a project on the second', () => {
+  const { steps, notMapped } = mapPhab(twoTrees());
+  assert.deepEqual(notMapped.noAssignee, []);
+  assert.deepEqual(ids(steps.get(2)), ['T3001']);
+});
+
+test('a task in two trees with no project on either goes to group B with the first epic', () => {
+  const { notMapped } = mapPhab(twoTrees({ items: [{ id: 1, engineerId: 1, phabTask: 'T1000', phabChecklist: 'epic', steps: [] }, { id: 2, engineerId: 1, phabTask: 'T1500', phabChecklist: 'epic', steps: [] }] }));
+  assert.deepEqual(notMapped.noAssignee.map((r) => [r.task, r.epic]), [['T3001', 'T1000']]);
+});
+
+test('a pinned leaf, a container and closed tasks stay out of the groups', () => {
+  const w = world({
+    tasks: [task(1000), task(2001), task(2002), resolved(2003), resolved(2004, { ownerPhid: A }), task(2005)],
+    subtasks: [leaf(2001), { epicId: 1000, taskId: 2002, depth: 1, leaf: false }, leaf(2003)],
+    pins: [{ taskId: 2001, itemId: 1 }],
+  });
+  const { notMapped } = mapPhab(w);
+  assert.deepEqual(notMapped.noAssignee, []);
+  assert.deepEqual(notMapped.outside, []);
+});
+
+test('rows are sorted by creation date and then task number', () => {
+  const at = (id, createdOn) => task(id, { ownerPhid: A, createdOn });
+  const w = world({ items: [], tasks: [at(1203, '2026-12-02T03:00:00.000Z'), at(1202, '2026-12-03T03:00:00.000Z'), at(1201, '2026-12-03T03:00:00.000Z')], subtasks: [] });
+  assert.deepEqual(mapPhab(w).notMapped.outside.map((r) => r.task), ['T1203', 'T1201', 'T1202']);
+});
+
+test('a manual item with no pins keeps its manual steps through readState', () => {
+  const db = openDb(':memory:');
+  db.exec(`
+    INSERT INTO engineers (name) VALUES ('E');
+    INSERT INTO types (name, color) VALUES ('OKR', '#000');
+    INSERT INTO items (type_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (1, 'M', 1, '2026-12-01', '2026-12-20', '2026-12-20', 5);
+    INSERT INTO steps (item_id, text, done, position) VALUES (1, 'Manual', 0, 1);
+  `);
+  assert.deepEqual(readState(db).items[0].steps.map((s) => s.text), ['Manual']);
+});
