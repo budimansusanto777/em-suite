@@ -79,7 +79,7 @@ export async function startFakePhab({ users = [], tasks = [], statuses = DEFAULT
       try { params = JSON.parse(new URLSearchParams(raw).get('params') ?? '{}'); } catch { /* keep empty */ }
       const token = params.__conduit__?.token;
       delete params.__conduit__;
-      calls.push({ method, params });
+      calls.push({ method, params, url: req.url });
       const reply = (body) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(body)); };
       if (mode === 'error') return reply({ result: null, error_code: 'ERR-FAKE', error_info: 'Fake failure.' });
       if (token !== TOKEN) return reply({ result: null, error_code: 'ERR-INVALID-AUTH', error_info: 'API token is invalid.' });

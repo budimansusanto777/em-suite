@@ -29,6 +29,7 @@ export async function conduit(config, method, params = {}, { timeoutMs = 15000 }
       method: 'POST',
       headers: { 'content-type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
+      redirect: 'error',
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) throw unreachable();
@@ -48,7 +49,8 @@ export async function searchAll(config, method, params) {
   let after = null;
   for (let page = 0; page < MAX_PAGES; page++) {
     const result = await conduit(config, method, { ...params, limit: 100, after });
-    all.push(...(result?.data ?? []));
+    if (!Array.isArray(result?.data)) throw unreachable();
+    all.push(...result.data);
     after = result?.cursor?.after ?? null;
     if (after === null) return all;
   }

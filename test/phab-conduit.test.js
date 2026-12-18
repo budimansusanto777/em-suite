@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import http from 'node:http';
 import assert from 'node:assert/strict';
 import { conduit, searchAll, ALLOWED, PhabError } from '../server/phab/conduit.js';
 import { startFakePhab } from './fake-phab.js';
@@ -38,7 +39,7 @@ test('too many pages is refused', async () => {
   await assert.rejects(searchAll({ url: fake.url, token: TOKEN }, 'maniphest.search', { constraints: {} }), { message: 'Phabricator returned too many results.' });
   assert.equal(fake.calls.length, 20); await fake.close();
 });
-test('fake filters and sends the token only in the body', async () => {
+test('fake filters, and the request URL carries no query or token', async () => {
   const users = [{ phid: 'PHID-USER-1', username: 'ann' }, { phid: 'PHID-USER-2', username: 'bob' }];
   const tasks = [
     { id: 1, title: 'a', owner: 'PHID-USER-1', created: 1, modified: 1 },
@@ -61,6 +62,7 @@ test('fake filters and sends the token only in the body', async () => {
   const s = await conduit(config, 'maniphest.querystatuses', {});
   assert.deepEqual(s.openStatuses, ['open', 'inprogress']);
   assert.ok(fake.calls.every((c) => !('__conduit__' in c.params)));
+  assert.ok(fake.calls.every((c) => c.url === `/api/${c.method}` && !c.url.includes(TOKEN) && !c.url.includes('?')));
   await fake.close();
 });
 test('conduit.query lists only the methods given', async () => {
@@ -68,4 +70,31 @@ test('conduit.query lists only the methods given', async () => {
   const r = await conduit({ url: fake.url, token: TOKEN }, 'conduit.query', {});
   assert.deepEqual(Object.keys(r), ['user.search']);
   assert.ok(ALLOWED.has('edge.search')); await fake.close();
+});
+
+const listen = (handler) => new Promise((resolve) => {
+  const server = http.createServer(handler);
+  server.listen(0, '127.0.0.1', () => resolve(server));
+});
+const closeServer = (server) => { server.closeAllConnections(); return new Promise((r) => server.close(r)); };
+
+test('a redirect is not followed and nothing reaches the other host', async () => {
+  let hits = 0;
+  const target = await listen((req, res) => { hits++; res.end('{}'); });
+  const redirector = await listen((req, res) => {
+    res.statusCode = 307;
+    res.setHeader('location', `http://127.0.0.1:${target.address().port}/api/user.search`);
+    res.end();
+  });
+  const config = { url: `http://127.0.0.1:${redirector.address().port}`, token: TOKEN };
+  await assert.rejects(conduit(config, 'user.search', {}), { name: 'PhabError', message: 'Phabricator could not be reached.' });
+  assert.equal(hits, 0);
+  await closeServer(redirector); await closeServer(target);
+});
+
+test('a page without a data array is not treated as empty', async () => {
+  const server = await listen((req, res) => { res.end(JSON.stringify({ result: { cursor: { after: null } }, error_code: null })); });
+  const config = { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN };
+  await assert.rejects(searchAll(config, 'maniphest.search', {}), { name: 'PhabError', message: 'Phabricator could not be reached.' });
+  await closeServer(server);
 });
