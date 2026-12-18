@@ -5,6 +5,7 @@ import { todayLocal } from '../shared/dates.js';
 import { createApp } from './app.js';
 import { backupDaily } from './backup.js';
 import { openDb } from './db.js';
+import { phabConfig } from './phab/config.js';
 
 const PORT = 4817;
 const URL = `http://localhost:${PORT}`;
@@ -14,7 +15,13 @@ const dir = process.env.EM_SUITE_DATA || join(homedir(), 'Library', 'Application
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 
 const db = openDb(join(dir, 'em-suite.db'));
-const server = createApp(db);
+let phab = null;
+try {
+  phab = phabConfig(process.env);
+} catch (error) {
+  console.error(error.message);
+}
+const server = createApp(db, { phab });
 
 server.on('error', (error) => {
   if (error.code !== 'EADDRINUSE') throw error;
@@ -24,6 +31,7 @@ server.on('error', (error) => {
 server.listen(PORT, '127.0.0.1', () => {
   backupDaily(db, join(dir, 'backups'), todayLocal());
   console.log(`EM-Suite is running at ${URL}\nPress Ctrl+C to stop.`);
+  if (phab) console.log(`Phabricator: ${phab.url}`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

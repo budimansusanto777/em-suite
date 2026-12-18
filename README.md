@@ -94,6 +94,18 @@ An OKR takes the condition of its worst project. Deprio projects are ignored whi
 
 Workdays are Monday to Friday. Public holidays are not known to the app, so record them as Leave for each engineer.
 
+## Phabricator (optional)
+
+EM-Suite can read your engineers' tasks from Phabricator. It only reads. It never creates, edits or comments on anything there.
+
+To turn it on, create a token in Phabricator under Settings, then Conduit API Tokens. Then start the app with both values:
+
+```bash
+PHABRICATOR_URL=https://your-phabricator PHABRICATOR_TOKEN=<token> npm start
+```
+
+The app prints the address it connected to, never the token. If either value is missing, the feature stays off and the rest of the app works as before.
+
 ## Data and backups
 
 All data lives in `~/Library/Application Support/EM-Suite/`:

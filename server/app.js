@@ -76,17 +76,17 @@ async function staticFile(url) {
   }
 }
 
-export function createApp(db, { now = () => new Date() } = {}) {
+export function createApp(db, { now = () => new Date(), phab = null } = {}) {
   async function handle(req) {
     const hosts = ['localhost', '127.0.0.1'].map((name) => `${name}:${req.socket.localPort}`);
     if (!hosts.includes(req.headers.host)) throw new HttpError(403, 'This address is not allowed.');
     const route = `${req.method} ${req.url}`;
-    if (route === 'GET /api/state') return { json: readState(db) };
+    if (route === 'GET /api/state') return { json: readState(db, { configured: Boolean(phab) }) };
     if (route === 'POST /api/command') {
       if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
       if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'The body must be JSON.');
       run(db, await readBody(req), todayLocal(now()));
-      return { json: readState(db) };
+      return { json: readState(db, { configured: Boolean(phab) }) };
     }
     if (req.method === 'GET') return staticFile(req.url);
     throw new HttpError(404, 'Not found.');

@@ -10,9 +10,9 @@ import { openDb } from '../server/db.js';
 let dir, db, server, port;
 const now = () => new Date(2026, 11, 15, 9);
 
-async function start() {
+async function start(phab = null) {
   db = openDb(join(dir, 'a.db'));
-  server = createApp(db, { now });
+  server = createApp(db, { now, phab });
   await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
   port = server.address().port;
 }
@@ -39,6 +39,16 @@ const send = (payload, headers = {}) => call('POST', '/api/command', {
 });
 const state = async () => (await call('GET', '/api/state')).json();
 const ENG = { name: 'saveEngineers', args: { list: [{ name: 'A', active: true, meetingDate: '2026-12-15' }] } };
+
+test('state says whether Phabricator is configured', async () => { assert.equal((await state()).phab.configured, false); });
+
+test('state shows Phabricator as configured without leaking the token', async () => {
+  await stop();
+  await start({ url: 'http://127.0.0.1:9', token: 'test-token-not-real' });
+  const res = await call('GET', '/api/state');
+  assert.equal(res.json().phab.configured, true);
+  assert.ok(!res.text.includes('test-token-not-real'));
+});
 
 test('reads and changes data', async () => {
   assert.equal((await state()).types.length, 3);
