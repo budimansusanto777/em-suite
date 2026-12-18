@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup Sambungan Phabricator EM-Suite</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --bg: #e9eeec; --surface: #fbfcfb; --ink: #16211d; --muted: #52605a; --line: #c9d3cf;
+  --okr: #0f5c4d; --adhoc: #d39a2d; --late: #b93518;
+  --st-done: #12805f; --st-going: #2f77b8; --st-blocked: #b93518; --st-deprio: #a3aeaa;
+  --font: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font); }
+button, input { font: inherit; color: inherit; }
+button, summary, input[type=checkbox] { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 26px; line-height: 1.25; font-weight: 600; max-width: 60ch; }
+h2 { font-size: 18px; font-weight: 600; }
+h3 { font-size: 15px; font-weight: 600; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 10px 28px; background: var(--ink); color: #fff; }
+nav { display: flex; flex-wrap: wrap; gap: 4px; }
+nav button { min-height: 44px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: none; color: #c4d0cb; }
+nav button:hover { color: #fff; }
+nav button[aria-current=page] { color: #fff; border-color: var(--adhoc); font-weight: 600; }
+header p { margin-left: auto; font-size: 13px; color: #c4d0cb; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 28px 64px; }
+.intro { margin: 8px 0 28px; max-width: 72ch; }
+
+.btn { min-height: 44px; padding: 0 16px; border: 1px solid var(--muted); border-radius: 4px; background: var(--surface); }
+.btn:hover { background: #dde6e2; }
+.btn.main { background: var(--okr); border-color: var(--okr); color: #fff; font-weight: 600; }
+.btn.sm { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.link { min-height: 32px; padding: 0; border: 0; background: none; text-decoration: underline; text-underline-offset: 3px; }
+.link:hover { color: var(--okr); }
+a { color: inherit; text-underline-offset: 3px; }
+a:hover { color: var(--okr); }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 26px; }
+.dialog { max-width: 620px; margin: 0 auto; border-radius: 6px; box-shadow: 0 10px 40px rgb(22 33 29 / .25); }
+.dialog > * + * { margin-top: 14px; }
+.side { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 1fr); gap: 36px; align-items: start; }
+.note { border-left: 3px solid var(--adhoc); padding: 4px 0 4px 14px; font-size: 14px; }
+.note + .note { margin-top: 18px; }
+.note b { display: block; }
+
+.phab { border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; background: #f3f6f5; }
+.phab .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; align-items: baseline; }
+.meter { display: flex; height: 10px; margin: 10px 0 4px; background: #dde6e2; }
+.meter i { background: var(--okr); }
+.steps { list-style: none; margin: 10px 0 0; padding: 0; }
+.steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; font-size: 14px; border-top: 1px solid var(--line); }
+.steps li:first-child { border-top: 0; }
+.box { width: 18px; height: 18px; border: 1.5px solid var(--muted); border-radius: 3px; display: grid; place-items: center; font-size: 13px; line-height: 1; }
+.steps li.done .box { background: var(--okr); border-color: var(--okr); color: #fff; }
+.steps li.done .t { text-decoration: line-through; color: var(--muted); }
+.tag { font-size: 13px; padding: 1px 8px; border-radius: 3px; white-space: nowrap; background: #e3e9e6; color: var(--muted); }
+.tag.res { background: #d6ebe3; color: var(--st-done); }
+.tag.prog { background: #dce8f3; color: var(--st-going); }
+.tag.open { background: #e3e9e6; }
+.steps.manual li { grid-template-columns: 22px minmax(0, 1fr); }
+.steps input { width: 18px; height: 18px; accent-color: var(--okr); margin: 0; }
+
+.warn { border: 1px solid var(--late); border-radius: 4px; padding: 10px 14px; background: #fbeee9; font-size: 14px; }
+.warn b { color: var(--late); }
+.warn.quiet { border-color: var(--muted); background: #eef2f0; }
+.warn.quiet b { color: var(--ink); }
+.panel > .task:first-child { border-top: 0; padding-top: 0; }
+.offline { border: 1px dashed var(--muted); border-radius: 4px; padding: 10px 14px; font-size: 14px; color: var(--muted); }
+
+.task { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
+.task > div:first-child { flex: 1 1 320px; }
+.task h3 { font-size: 16px; }
+.group { display: flex; flex-wrap: wrap; gap: 8px; align-items: start; }
+
+.list { list-style: none; margin: 14px 0 0; padding: 0; }
+.list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.list li > div:first-child { flex: 1 1 320px; }
+.eng { margin-top: 28px; }
+
+label.f { display: block; font-size: 14px; font-weight: 600; }
+label.f input { display: block; width: 100%; margin-top: 4px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--muted); border-radius: 4px; background: #fff; font-weight: 400; }
+.end { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.preview { border-top: 1px solid var(--line); padding-top: 12px; font-size: 14px; }
+
+section[hidden] { display: none; }
+@media (max-width: 900px) { .side { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="Layar mockup">
+    <button data-s="detail" aria-current="page">Detail project</button>
+    <button data-s="isi">Isi epic</button>
+    <button data-s="meet">1 on 1</button>
+    <button data-s="peta">Belum dipetakan</button>
+  </nav>
+  <p>Mockup, data contoh</p>
+</header>
+
+<main>
+
+<!-- 1. Detail project -->
+<section id="detail">
+  <h1>Detail project dengan epic Phabricator</h1>
+  <p class="intro muted">Project menyimpan satu nomor epic. Subtask epic itu diambil dari Phabricator dan tampil sebagai checklist yang hanya bisa dibaca. Checklist manual tetap ada untuk catatan lead.</p>
+  <div class="side">
+    <div class="panel dialog">
+      <h2>Migrasi pembayaran ke VA baru</h2>
+      <p>Bagian dari OKR-3 Pembayaran lebih cepat</p>
+      <p>Raka · 1 Des sampai 20 Des · Ongoing</p>
+
+      <div class="phab">
+        <div class="head">
+          <h3>Epic <a href="#">T1000 Migrasi VA</a></h3>
+          <span class="small muted">Diambil 10 menit lalu · <button class="link small">Ambil ulang</button></span>
+        </div>
+        <div class="meter" aria-hidden="true"><i style="width:60%"></i></div>
+        <p class="small">3 dari 5 subtask Resolved</p>
+        <ul class="steps">
+          <li class="done"><span class="box">✓</span><span class="t"><a href="#">T1001</a> Skema tabel VA</span><span class="tag res">Resolved</span></li>
+          <li class="done"><span class="box">✓</span><span class="t"><a href="#">T1002</a> Endpoint callback bank</span><span class="tag res">Resolved</span></li>
+          <li class="done"><span class="box">✓</span><span class="t"><a href="#">T1003</a> Mapping kode bank</span><span class="tag res">Resolved</span></li>
+          <li><span class="box"></span><span class="t"><a href="#">T1004</a> Retry callback gagal <span class="muted small">· Dinda</span></span><span class="tag prog">In progress</span></li>
+          <li><span class="box"></span><span class="t"><a href="#">T1005</a> Cutover dan monitoring</span><span class="tag open">Open</span></li>
+        </ul>
+      </div>
+
+      <div>
+        <h3>Catatan lead, 1 dari 2</h3>
+        <ul class="steps manual">
+          <li><input type="checkbox" checked aria-label="Sudah"><span>Konfirmasi jadwal cutover dengan tim finance</span></li>
+          <li><input type="checkbox" aria-label="Belum"><span>Minta review dari tim security</span></li>
+        </ul>
+      </div>
+
+      <p class="muted small">Epic T1000. <button class="link small">Ubah nomor epic</button></p>
+      <div class="end"><button class="btn">Ubah status</button><button class="btn">Ubah isi</button><button class="btn main">Tutup</button></div>
+    </div>
+
+    <div>
+      <div class="note"><b>Subtask hanya dibaca</b>Centang mengikuti status di Phabricator. Untuk mengubahnya, buka task di Phab.</div>
+      <div class="note"><b>Subtask dari engineer lain ikut tampil</b>Nama ditulis kalau assignee berbeda dari pemilik project.</div>
+      <div class="note"><b>Progress batang tidak berubah</b>Bar subtask hanya info tambahan. Progress di timeline tetap dihitung seperti sekarang.</div>
+      <div class="note"><b>Kalau Phabricator tidak terjangkau</b>Tampil data terakhir yang tersimpan, dengan keterangan:</div>
+      <p class="offline" style="margin-top:10px">Phabricator tidak terjangkau. Data dari 2 hari lalu.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Isi epic -->
+<section id="isi" hidden>
+  <h1>Mengisi nomor epic</h1>
+  <p class="intro muted">Form yang sama dengan isi nomor task sekarang. Setelah nomor diketik, judul epic dan jumlah subtask tampil sebagai pratinjau, supaya salah ketik langsung ketahuan.</p>
+  <div class="panel dialog">
+    <h2>Epic Phabricator</h2>
+    <label class="f">Nomor epic<input value="T1000" placeholder="T12345"></label>
+    <div class="preview">
+      <p><b>T1000 Migrasi VA</b></p>
+      <p class="muted">Open · 5 subtask · dibuat Raka</p>
+    </div>
+    <p class="muted small">Kosongkan untuk melepas epic. Project tanpa epic memakai checklist manual saja.</p>
+    <div class="end"><button class="btn">Batal</button><button class="btn main">Simpan</button></div>
+  </div>
+</section>
+
+<!-- 3. 1 on 1 -->
+<section id="meet" hidden>
+  <h1>1 on 1 Raka, dengan info dari Phabricator</h1>
+  <p class="intro muted">Setiap pekerjaan menampilkan ringkasan subtask dan update terakhir di Phab. Kalau statusnya bertentangan dengan EM-Suite, ada peringatan untuk dibahas.</p>
+  <div class="panel">
+    <div class="task">
+      <div>
+        <h3>Migrasi pembayaran ke VA baru</h3>
+        <p class="small">Target 20 Des · Ongoing</p>
+        <p class="small" style="margin-top:6px">Epic <a href="#">T1000</a>: 3 dari 5 subtask Resolved. Update terakhir kemarin di <a href="#">T1004</a>.</p>
+      </div>
+      <div class="group"><button class="btn sm">Sesuai</button><button class="btn sm">Meleset</button><button class="btn sm">Selesai</button></div>
+    </div>
+
+    <div class="task">
+      <div>
+        <h3>Notifikasi jatuh tempo via WhatsApp</h3>
+        <p class="small">Target 12 Des · Ongoing</p>
+        <p class="warn" style="margin-top:8px"><b>Epic sudah Resolved di Phab</b> sejak 10 Des, tapi di sini belum Selesai.</p>
+      </div>
+      <div class="group"><button class="btn sm">Sesuai</button><button class="btn sm">Meleset</button><button class="btn sm main">Selesai</button></div>
+    </div>
+
+    <div class="task">
+      <div>
+        <h3>Dashboard collection harian</h3>
+        <p class="small">Target 30 Des · Ongoing</p>
+        <p class="warn quiet" style="margin-top:8px"><b>Tidak ada update di Phab 9 hari</b>. Terakhir di <a href="#">T1032</a> pada 9 Des.</p>
+      </div>
+      <div class="group"><button class="btn sm">Sesuai</button><button class="btn sm">Meleset</button><button class="btn sm">Selesai</button></div>
+    </div>
+
+    <div class="task">
+      <div>
+        <h3>Rapikan log error</h3>
+        <p class="small">Adhoc · Target 19 Des</p>
+        <p class="small muted" style="margin-top:6px">Belum ada epic. <button class="link small">Isi nomor epic</button></p>
+      </div>
+      <div class="group"><button class="btn sm">Sesuai</button><button class="btn sm">Meleset</button><button class="btn sm">Selesai</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Belum dipetakan -->
+<section id="peta" hidden>
+  <h1>4 task di Phabricator belum tercatat di EM-Suite</h1>
+  <p class="intro muted">Task Open atau In progress yang di-assign ke engineer, tapi bukan epic atau subtask dari project mana pun. Ini pekerjaan yang selama ini tidak kelihatan di timeline.</p>
+  <div class="panel">
+    <div>
+      <h2>Raka</h2>
+      <ul class="list">
+        <li>
+          <div><a href="#">T1101</a> Investigasi callback dobel dari bank<br><span class="small muted">In progress · dibuat 14 Des · tanpa parent</span></div>
+          <div class="group"><button class="btn sm">Hubungkan ke project</button><button class="btn sm">Catat sebagai adhoc</button><button class="btn sm">Abaikan</button></div>
+        </li>
+        <li>
+          <div><a href="#">T1088</a> Upgrade library HTTP client<br><span class="small muted">Open · dibuat 2 Des · tanpa parent</span></div>
+          <div class="group"><button class="btn sm">Hubungkan ke project</button><button class="btn sm">Catat sebagai adhoc</button><button class="btn sm">Abaikan</button></div>
+        </li>
+      </ul>
+    </div>
+    <div class="eng">
+      <h2>Dinda</h2>
+      <ul class="list">
+        <li>
+          <div><a href="#">T1120</a> Bantu QA regresi rilis 3.2<br><span class="small muted">In progress · dibuat 16 Des · parent T900 milik tim lain</span></div>
+          <div class="group"><button class="btn sm">Hubungkan ke project</button><button class="btn sm">Catat sebagai adhoc</button><button class="btn sm">Abaikan</button></div>
+        </li>
+        <li>
+          <div><a href="#">T1095</a> Perbaiki flaky test pembayaran<br><span class="small muted">Open · dibuat 5 Des · tanpa parent</span></div>
+          <div class="group"><button class="btn sm">Hubungkan ke project</button><button class="btn sm">Catat sebagai adhoc</button><button class="btn sm">Abaikan</button></div>
+        </li>
+      </ul>
+    </div>
+    <p class="small muted" style="margin-top:24px">Hubungkan ke project: memilih project, lalu task ditampilkan di checklist project itu. Di Phab tidak ada yang berubah. Abaikan: task tidak muncul lagi di daftar ini.</p>
+  </div>
+</section>
+
+</main>
+<script>
+document.querySelectorAll('nav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach(x => x.removeAttribute('aria-current'));
+  b.setAttribute('aria-current', 'page');
+  document.querySelectorAll('main section').forEach(s => { s.hidden = s.id !== b.dataset.s; });
+}));
+</script>
+</body>
+</html>
