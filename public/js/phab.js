@@ -1,0 +1,63 @@
+// Markup for the read-only Phabricator copy. Nothing here changes Phabricator.
+import { byId, esc, fmt, manualStep, plural } from './ui.js';
+
+const PROGRESS = /^in[ -]?progress$/i;
+
+function tag({ done, phab }) {
+  if (done) return `<span class="tag res">${esc(phab.statusName)}${phab.resolvedOn ? ` ${fmt(phab.resolvedOn)}` : ''}</span>`;
+  const prog = PROGRESS.test(phab.status) || PROGRESS.test(phab.statusName);
+  return `<span class="tag${prog ? ' prog' : ''}">${esc(phab.statusName)}</span>`;
+}
+
+/** The checklist with Phabricator steps read only. Manual steps in the same list keep their checkbox. */
+export const phabSteps = (item) => `<ul class="phab">${item.steps.map((s) => (s.phab
+  ? `<li><span><span class="tid">${esc(s.phab.task)}</span> ${esc(s.text)}</span>${tag(s)}</li>`
+  : manualStep(s))).join('')}</ul>`;
+
+function since(readAt, now) {
+  const minutes = Math.max(0, Math.floor((now - Date.parse(readAt)) / 60000));
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  if (minutes < 24 * 60) return `${plural(Math.floor(minutes / 60), 'hour')} ago`;
+  return `${plural(Math.floor(minutes / (24 * 60)), 'day')} ago`;
+}
+
+/** When the copy was read, or that the last read failed. */
+export function readNote(state, now = Date.now()) {
+  const { readAt, error } = state.phab;
+  if (error) return `Phabricator could not be reached${readAt ? `. Checklist as read ${since(readAt, now)}` : ''}`;
+  return readAt ? `Read ${since(readAt, now)}` : 'Not read yet';
+}
+
+export const readAgain = () => '<button class="link" data-act="phabRefresh">Read again</button>';
+
+/** The Phabricator part of a project's detail: heading, read note, list, and who else works on the epic. */
+export function phabSection(state, item, now) {
+  const done = item.steps.filter((s) => s.done).length, engineer = byId(state.engineers, item.engineerId);
+  const note = `${esc(readNote(state, now))} · ${readAgain()}`;
+  const empty = !engineer.phabUsername
+    ? `${esc(engineer.name)} has no Phabricator username, so the checklist stays empty`
+    : `${esc(item.phabTask)} has no subtask assigned to ${esc(engineer.phabUsername)} yet`;
+  const others = item.phabChecklist === 'epic' ? state.items.filter((i) => i.id !== item.id && i.phabChecklist === 'epic' && i.phabTask === item.phabTask) : [];
+  const loose = item.phabChecklist === 'epic' ? state.phab.notMapped.noAssignee.filter((r) => r.epic === item.phabTask).length : 0;
+  const also = [
+    others.length && `Also on ${esc(item.phabTask)}: ${others.map((i) => `${esc(byId(state.engineers, i.engineerId).name)}, ${i.steps.filter((s) => s.done).length} of ${i.steps.length}`).join('; ')}`,
+    loose && `${plural(loose, 'subtask')} with no engineer, <button class="link" data-act="seeUnmapped">see Not mapped</button>`,
+  ].filter(Boolean).join('. ');
+  return `<h3>From Phabricator, ${esc(item.phabTask)}, ${done} of ${item.steps.length} Resolved</h3>
+    ${state.phab.error ? `<p class="box off">${note}</p>` : `<p class="muted"><small>${note}</small></p>`}
+    ${item.steps.length ? phabSteps(item) : item.phabChecklist === 'epic' ? `<p class="box">${empty}</p>` : ''}
+    ${also ? `<p class="muted"><small>${also}</small></p>` : ''}`;
+}
+
+/** What the Add project form shows once an epic number is read. */
+export function epicPreview(state, found, engineerId) {
+  const total = found.counts.reduce((sum, c) => sum + c.count, 0);
+  const counts = found.counts.map((c) => `${c.username ?? 'no assignee'} ${c.count}`).join(', ');
+  const engineer = byId(state.engineers, engineerId);
+  let checklist = '';
+  if (engineer?.phabUsername) {
+    const mine = found.counts.find((c) => c.username?.toLowerCase() === engineer.phabUsername.toLowerCase())?.count ?? 0;
+    checklist = `<p>Checklist: ${plural(mine, 'subtask')} assigned to ${esc(engineer.phabUsername)}</p>`;
+  } else if (engineer) checklist = `<p>${esc(engineer.name)} has no Phabricator username, so the checklist stays empty</p>`;
+  return `<p><b>${esc(found.task)} ${esc(found.title)}</b></p><p class="muted">${esc(found.statusName)} · ${plural(total, 'subtask')}${counts ? `: ${esc(counts)}` : ''}</p>${checklist}`;
+}

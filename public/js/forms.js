@@ -1,6 +1,7 @@
 import { isAway, isDeprio, itemLabel, openHold, PRIORITIES, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
 import { ruler, spanOf, staticBar, track } from './axis.js';
+import { phabSection } from './phab.js';
 import {
   allFollowUps, byId, dueText, esc, fmt, followCheck, followPeople, okrName, opts, progressLine, projectsOf, resultText, statusLine, statusText, stepCount, stepList,
 } from './ui.js';
@@ -21,8 +22,19 @@ const priorityField = (selected = 'medium') => `<label class="f" id="priorityF">
 const engineerField = (state, selected) => `<label class="f">Engineer<select name="engineerId" required>${opts(state.engineers
   .filter((e) => e.active || e.id === selected).map((e) => [e.id, e.name]), selected)}</select></label>`;
 
+/** A checklist that comes from Phabricator is not typed here. */
 const bodyFields = (item) => `<div id="body" class="fields"><label class="f">Description (optional)<textarea name="description" rows="2">${esc(item?.description)}</textarea></label>
-  <label class="f">Checklist (optional)<textarea name="steps" rows="3" placeholder="One step per line">${esc(lines(item))}</textarea></label></div>`;
+  ${item?.phabChecklist ? '' : `<label class="f">Checklist (optional)<textarea name="steps" rows="3" placeholder="One step per line">${esc(lines(item))}</textarea></label>`}</div>`;
+
+const configured = (state) => Boolean(state.phab?.configured);
+const epicField = (value) => `<label class="f" id="epicF">Epic<input name="epic" value="${esc(value)}" placeholder="T12345"></label>`;
+
+/** Where the checklist of an item with a Phabricator task comes from. */
+function checklistField(item) {
+  const task = esc(item.phabTask), from = item.okrId ? ['epic', `From ${task}'s subtasks`] : ['task', `From ${task}`];
+  return `<label class="f">Checklist<select name="checklist">${[['manual', 'Manual'], from]
+    .map(([value, text]) => `<option value="${value}"${(item.phabChecklist ?? 'manual') === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
+}
 
 export function itemForm(state, { okrId, engineerId, start, end }) {
   const types = state.types.filter((t) => !t.builtin || state.okrs.length);
@@ -31,6 +43,7 @@ export function itemForm(state, { okrId, engineerId, start, end }) {
   return form('item', null, `${title(okrId ? 'Add project' : 'Add schedule')}
     <label class="f">Type<select name="typeId" id="type">${opts(types.map((t) => [t.id, t.name]), type?.id)}</select></label>
     ${okrField(state, okrId)}
+    ${configured(state) && types.some((t) => t.builtin) ? `${epicField('')}<div id="epicPreview" class="box" hidden></div>` : ''}
     <label class="f"><span id="titleL">Work name</span><input name="title" required></label>
     ${priorityField()}
     ${engineerField(state, engineerId)}
@@ -43,11 +56,13 @@ export function itemForm(state, { okrId, engineerId, start, end }) {
 
 export function editItemForm(state, item) {
   const away = isAway(state, item), locked = activeHistory(item).length > 0;
-  const off = locked ? ' disabled' : '';
+  const off = locked ? ' disabled' : '', phab = configured(state) && !away;
   return form('edit', item.id, `${title(away ? 'Edit schedule' : 'Edit work')}
+    ${phab && item.okrId ? epicField(item.phabTask) : ''}
     <label class="f">${away ? 'Note (optional)' : 'Work name'}<input name="title" value="${esc(item.title)}"${away ? '' : ' required'}></label>
     ${item.okrId ? okrField(state, item.okrId) + priorityField(item.priority) : ''}
     ${engineerField(state, item.engineerId)}
+    ${phab && item.phabTask ? checklistField(item) : ''}
     ${away ? '' : bodyFields(item)}
     <div class="two"><label class="f">Start<input type="date" name="start" value="${item.start}" required${off}></label>
       <label class="f">${away ? 'Until' : 'Original target'}<input type="date" name="plannedEnd" value="${item.plannedEnd}" required${off}></label></div>
@@ -66,7 +81,8 @@ function followUpList(state, item, today) {
     <button class="link" data-act="addFollow" data-v="${item.id}">Add follow up</button>`;
 }
 
-export function itemDetail(state, item, today) {
+/** `now` is the time in milliseconds, for how long ago Phabricator was read. */
+export function itemDetail(state, item, today, now = Date.now()) {
   const button = (act, text, main) => `<button class="btn${main ? ' main' : ''}" data-act="${act}" data-v="${item.id}">${text}</button>`;
   const away = isAway(state, item), okr = byId(state.okrs, item.okrId);
   const head = `${title(itemLabel(state, item))}<p>${esc(byId(state.engineers, item.engineerId).name)}, ${fmt(item.start)} to ${fmt(item.doneOn ?? item.currentEnd)}</p>`;
@@ -75,14 +91,15 @@ export function itemDetail(state, item, today) {
 
   const ax = spanOf([item], today), board = `<div class="board one"><div class="row ruler">${ruler(ax)}</div><div class="row">${track(ax, staticBar(state, item, ax))}</div></div>`;
   const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
+  const linked = configured(state) && item.phabChecklist;
   const actions = item.doneOn
     ? button('finishItem', 'Change done date') + button('reopen', 'Reopen')
     : button('finishItem', 'Mark done') + (planned ? button('target', 'Change target', true) : '');
   return `${head}${okr ? `<p>Part of ${esc(okrName(okr))}</p><p>Priority: ${PRIORITIES[item.priority]}</p>` : ''}
     ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${board}
-    <p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button>`}</p>
+    ${linked ? '' : `<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button>`}</p>`}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
-    ${item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
+    ${linked ? phabSection(state, item, now) : item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
     ${okr && item.doneOn ? resultSection(item) : ''}
     ${okr ? followUpList(state, item, today) : ''}
     ${item.history.length ? historyList(item) : ''}
@@ -173,12 +190,13 @@ const nameInput = (value, label) => `<input type="text" data-field="name" value=
 /** Rows of the list forms. Without an entry they are blank, for adding a new one. */
 export const rows = {
   engineer(state, e, today) {
+    const username = configured(state) ? `<label class="f">Phabricator username<input type="text" data-field="phabUsername" value="${esc(e?.phabUsername)}" autocomplete="off"></label>` : '';
     if (e) {
       return `<div class="types engs" data-id="${e.id}">${nameInput(e.name, 'Engineer name')}
-        <select data-field="active" aria-label="Status ${esc(e.name)}">${opts([['1', 'Active'], ['0', 'Inactive']], e.active ? '1' : '0')}</select></div>`;
+        <select data-field="active" aria-label="Status ${esc(e.name)}">${opts([['1', 'Active'], ['0', 'Inactive']], e.active ? '1' : '0')}</select>${username}</div>`;
     }
     return `<div class="types engs new">${nameInput('', 'Engineer name')}
-      <label class="f">Next 1 on 1<input type="date" data-field="meetingDate" value="${addDays(today, 7)}" required></label>${removeButton('new engineer')}</div>`;
+      <label class="f">Next 1 on 1<input type="date" data-field="meetingDate" value="${addDays(today, 7)}" required></label>${removeButton('new engineer')}${username}</div>`;
   },
   semester(state, s) {
     const name = esc(s?.name ?? 'new semester');

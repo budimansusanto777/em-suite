@@ -2,6 +2,7 @@ import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
+import { epicPreview } from './phab.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderFollow } from './pages/follow.js';
 import { renderMeet } from './pages/meet.js';
@@ -30,6 +31,11 @@ function pageInAddress() {
 }
 
 let state = null, page = pageInAddress(), drawnOn = null;
+/** The Phabricator copy is read again at most once per page load, when it is older than this. */
+const FRESH_MS = 10 * 60 * 1000;
+let autoRead = false;
+/** Set while going to the Timeline to show the Not mapped section. */
+let toUnmapped = false;
 /** Item id when the dialog shows its detail, so ticking a step can refresh it. */
 let detailId = null;
 /** Selector of the control that opened the dialog, to give focus back to it. */
@@ -78,6 +84,27 @@ async function load() {
   showNotice('');
   render();
   if (isFirst) scrollToToday();
+  const { configured, readAt } = state.phab;
+  if (!autoRead && configured && (!readAt || Date.now() - Date.parse(readAt) >= FRESH_MS)) {
+    autoRead = true;
+    readPhab(); // Not awaited: the page is already drawn from the last copy.
+  }
+}
+
+/**
+ * Reads Phabricator again and redraws. A read that fails still answers with the state, and the
+ * failure shows from `state.phab.error`. Only a server that cannot be reached gives an error here.
+ */
+async function readPhab({ quiet = true } = {}) {
+  const shown = detailId;
+  const result = await enqueue('/api/phab/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  if (result.error) {
+    if (!quiet && !showDialogError(result.error)) showNotice(result.error);
+    return;
+  }
+  state = result.state;
+  render();
+  redrawDetail(shown);
 }
 
 function showNotice(text, retry = false) {
@@ -165,8 +192,14 @@ function showPage() {
   scrollToToday();
   scrollTo(0, 0);
   app.focus({ preventScroll: true });
+  if (toUnmapped) showUnmapped();
 }
 addEventListener('hashchange', showPage);
+
+function showUnmapped() {
+  toUnmapped = false;
+  $('#unmapped')?.scrollIntoView({ block: 'start' });
+}
 
 function showTheme(theme) {
   document.documentElement.dataset.theme = theme;
@@ -234,6 +267,8 @@ function openDetail(id) {
 
 function openItemForm(preset) {
   const today = todayLocal();
+  epicFound = null;
+  epicAsked++;
   open(forms.itemForm(state, { start: today, end: addDays(today, 3), ...preset }));
   syncType();
 }
@@ -251,7 +286,13 @@ function syncType() {
   $('#okrF').hidden = form.elements.okrId.disabled = !type.builtin;
   $('#priorityF').hidden = form.elements.priority.disabled = !type.builtin;
   $('#push').hidden = form.elements.pushItemId.disabled = form.elements.pushDays.disabled = type.builtin;
-  $('#body').hidden = type.away;
+  const { epic } = form.elements, box = $('#epicPreview');
+  if (epic) {
+    $('#epicF').hidden = epic.disabled = !type.builtin;
+    if (box && (epic.disabled || !epic.value.trim())) box.hidden = true;
+  }
+  // The checklist of a project with an epic comes from Phabricator.
+  $('#body').hidden = type.away || Boolean(epic && !epic.disabled && epic.value.trim());
   $('#titleL').textContent = type.away ? 'Note (optional)' : type.builtin ? 'Project name' : 'Work name';
   form.elements.title.required = !type.away;
   const { start, end } = form.elements;
@@ -303,10 +344,14 @@ const submits = {
   item: (v) => ['addItem', {
     typeId: Number(v.typeId), okrId: idOrNull(v.okrId), priority: v.priority, title: v.title, engineerId: Number(v.engineerId), description: v.description,
     steps: lines(v.steps), start: v.start, end: v.end, push: v.pushItemId ? { itemId: Number(v.pushItemId), days: Number(v.pushDays) } : null,
+    epic: v.epic || undefined,
   }],
   edit: (v, id) => {
     const { start, plannedEnd } = byId(state.items, id) ?? {};
-    return ['updateItem', { id, start, plannedEnd, ...v, okrId: idOrNull(v.okrId), engineerId: Number(v.engineerId), steps: lines(v.steps) }];
+    // `epic` and `checklist` are sent only when the form has them, that is when Phabricator is set up.
+    return ['updateItem', {
+      id, start, plannedEnd, ...v, okrId: idOrNull(v.okrId), engineerId: Number(v.engineerId), steps: lines(v.steps), epic: v.epic, checklist: v.checklist,
+    }];
   },
   target: (v, id) => ['setTarget', { id, to: v.to, reason: v.reason, causeItemId: idOrNull(v.causeItemId) }],
   status: (v, id) => ['setStatus', { id, kind: v.kind || null, reason: v.reason, to: v.to }],
@@ -318,7 +363,8 @@ const submits = {
   phab: (v, id) => ['setPhabTask', { id, task: v.task }],
   action: (v, id) => ['addAction', { engineerId: id, text: v.text }],
   okr: (v, id) => ['saveOkr', { id: id ?? undefined, code: v.code, name: v.name, semesterId: idOrNull(v.semesterId) }],
-  engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active }) => ({ active: active !== '0' })) }],
+  // A row has `phabUsername` only when Phabricator is set up. Empty clears it.
+  engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active, phabUsername }) => ({ active: active !== '0', phabUsername })) }],
   semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
   types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
 };
@@ -442,6 +488,15 @@ const actions = {
   },
   cancelTarget: async (v) => { if (await act('cancelTarget', { id: Number(v) })) openDetail(Number(v)); },
   reopen: async (v) => { if (await act('reopenItem', { id: Number(v) })) openDetail(Number(v)); },
+  phabRefresh: () => readPhab({ quiet: false }),
+  seeUnmapped: () => {
+    toUnmapped = true;
+    if (page !== 'timeline') location.hash = 'timeline'; // showPage closes the dialog, then scrolls.
+    else {
+      closeDialog();
+      showUnmapped();
+    }
+  },
   check: async (v, box) => {
     const shown = detailId;
     if (!await act('toggleStep', { id: Number(v), done: box.checked })) { box.checked = !box.checked; return; }
@@ -490,6 +545,8 @@ document.addEventListener('change', (ev) => {
     render();
   }
   if (ev.target.name === 'kind') syncStatus(ev.target.form);
+  if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'epic') readEpic(ev.target);
+  if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'engineerId') showEpic();
   const semester = ev.target.id === 'reportSemester' && byId(state.semesters, Number(ev.target.value));
   if (semester) {
     Object.assign(pages.report.view, { from: semester.start, to: semester.end });
@@ -516,8 +573,37 @@ document.addEventListener('input', (ev) => {
     clearTimeout(noteTimer);
     noteTimer = setTimeout(saveNotes, 600);
   }
-  if (ev.target.closest('[data-form=item]') && ['typeId', 'start', 'end'].includes(ev.target.name)) syncType();
+  if (ev.target.closest('[data-form=item]') && ['typeId', 'start', 'end', 'epic'].includes(ev.target.name)) syncType();
 });
+
+// ---------- Epic preview on the Add project form ----------
+
+/** The epic last read for the open form, and a count so an older answer never replaces a newer one. */
+let epicFound = null, epicAsked = 0;
+
+async function readEpic(input) {
+  const box = $('#epicPreview'), digits = input.value.trim().match(/^T?(\d{2,})$/i)?.[1], asked = ++epicAsked;
+  epicFound = null;
+  box.hidden = !digits;
+  if (!digits) return;
+  const task = `T${digits}`;
+  box.textContent = `Reading ${task} from Phabricator…`;
+  const result = await request(`/api/phab/task?id=${encodeURIComponent(task)}`);
+  if (asked !== epicAsked || !box.isConnected) return;
+  if (result.error) {
+    box.textContent = result.error;
+    return;
+  }
+  epicFound = result.state; // request() returns any good answer as `state`.
+  if (!input.form.elements.title.value.trim()) input.form.elements.title.value = epicFound.title;
+  showEpic();
+}
+
+/** Draws the read epic again, for example after the engineer changed. */
+function showEpic() {
+  const box = $('#epicPreview');
+  if (box && epicFound) box.innerHTML = epicPreview(state, epicFound, Number(box.closest('form').elements.engineerId.value));
+}
 
 // ---------- Picking dates on the timeline ----------
 

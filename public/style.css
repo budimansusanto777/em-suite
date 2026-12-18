@@ -4,6 +4,8 @@
   --bg: #e9eeec; --surface: #fbfcfb; --band: #dbe4e0; --ink: #16211d; --muted: #4d5b55; --line: rgb(22 33 29 / .14); --edge: #6c7a74;
   --okr: #0f5c4d; --okr-hover: #0a4439; --on: #fff; --done: #b9d3ca; --late: #b02f14; --weekend: rgb(108 122 116 / .12);
   --head: #16211d; --head-muted: #c4d0cb; --shadow: 0 8px 24px rgb(22 33 29 / .2);
+  --tint: #eef2f0; --tint-act: #e2eee9;
+  --res-bg: #d6ebe3; --res-ink: #0b5a43; --prog-bg: #dce8f3; --prog-ink: #1c5689; --open-bg: #e3e9e6;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%234d5b55' stroke-width='2'%3E%3Cpath d='m2 5 5 5 5-5'/%3E%3C/svg%3E");
   --calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%234d5b55' stroke-width='1.5'%3E%3Cpath d='M2 3.5h12v10.5H2zM2 7h12M5 1v4M11 1v4'/%3E%3C/svg%3E");
 }
@@ -12,6 +14,8 @@
   --bg: #111916; --surface: #19231f; --band: #26332e; --ink: #e8efec; --muted: #a9b8b1; --line: rgb(232 239 236 / .14); --edge: #82948c;
   --okr: #5cbaa3; --okr-hover: #7accb8; --on: #0d1714; --done: #2b4f46; --late: #ff8d70; --weekend: rgb(130 148 140 / .12);
   --head: #0a100e; --shadow: 0 8px 24px rgb(0 0 0 / .5);
+  --tint: #202c27; --tint-act: #1d3a32;
+  --res-bg: #1f3d35; --res-ink: #a6e3cd; --prog-bg: #1d3247; --prog-ink: #b1d3f2; --open-bg: #26332e;
   --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23a9b8b1' stroke-width='2'%3E%3Cpath d='m2 5 5 5 5-5'/%3E%3C/svg%3E");
   --calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23a9b8b1' stroke-width='1.5'%3E%3Cpath d='M2 3.5h12v10.5H2zM2 7h12M5 1v4M11 1v4'/%3E%3C/svg%3E");
 }
@@ -97,6 +101,18 @@ input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointe
 .check input:checked + span { color: var(--muted); text-decoration: line-through; }
 .check small { display: block; color: var(--muted); }
 .check:has(:disabled), .check :disabled { cursor: not-allowed; }
+
+/* Phabricator: the read-only checklist and the notes about it. */
+.tid { font-variant-numeric: tabular-nums; font-weight: 600; }
+.box { border: 1px solid var(--line); border-radius: 4px; padding: 12px 16px; background: var(--tint); font-size: 13px; }
+.box.act { border-color: var(--okr); background: var(--tint-act); }
+.box.off { border-style: dashed; border-color: var(--edge); }
+.phab { margin-top: 8px; }
+.phab li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.phab li:first-child { border-top: 0; }
+.tag { padding: 2px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: var(--open-bg); color: var(--ink); }
+.tag.res { background: var(--res-bg); color: var(--res-ink); }
+.tag.prog { background: var(--prog-bg); color: var(--prog-ink); }
 
 /* The board: one grid per page, so the line for today runs through every row. */
 .board { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--edge); background: var(--surface); }
