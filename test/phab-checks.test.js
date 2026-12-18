@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { startFakePhab } from './fake-phab.js';
 import { createApp } from '../server/app.js';
 import { openDb } from '../server/db.js';
-import { clearPhabCache } from '../server/phab/refresh.js';
+import { clearPhabCache, refresh } from '../server/phab/refresh.js';
 
 const A = 'PHID-USER-a';
 const B = 'PHID-USER-b';
@@ -255,4 +255,41 @@ test('preview without Phabricator settings', async () => {
   const res = await call('GET', '/api/phab/task?id=T1000');
   assert.equal(res.status, 400);
   assert.equal(res.json().error, 'Phabricator is not set up.');
+});
+
+test('without Phabricator settings the checklist cannot switch to Phabricator', async () => {
+  await start(false);
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, steps: ['m1'] })).json().items[0];
+  await send('setPhabTask', { id: item.id, task: 'T1000' });
+  for (const source of ['epic', 'task']) {
+    const res = await send('setChecklistSource', { id: item.id, source, phabChecked: true });
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.json(), { error: 'Phabricator is not set up.', field: 'source' });
+  }
+  const manual = await send('setChecklistSource', { id: item.id, source: 'manual' });
+  assert.equal(manual.status, 200);
+  assert.deepEqual(manual.json().items[0].steps.map((s) => s.text), ['m1']);
+});
+
+test('the refresh after a save does not reuse a read that started before it', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, steps: ['m1'] })).json().items[0];
+  await send('setPhabTask', { id: item.id, task: 'T1000' });
+  const cfg = { url: fake.url, token: 'test-token-not-real' };
+  await refresh(db, cfg, '2026-12-15');
+  fake.fail('pause');
+  // This read sees no epic project yet, and waits on Phabricator.
+  const stale = refresh(db, cfg, '2026-12-15');
+  while (!fake.paused.length) await new Promise((resolve) => { setTimeout(resolve, 5); });
+  // The epic is already stored on the item, so the check makes no call and the save goes through.
+  const saving = send('updateItem', edit(item, { epic: 'T1000', checklist: 'epic' }));
+  const linked = () => db.prepare('SELECT phab_checklist FROM items WHERE id = ?').get(item.id).phab_checklist === 'epic';
+  while (!linked()) await new Promise((resolve) => { setTimeout(resolve, 5); });
+  fake.fail(null);
+  await stale;
+  const res = await saving;
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.json().items[0].steps.map((s) => s.id), ['T1001', 'T1002']);
 });

@@ -19,6 +19,8 @@ export async function startFakePhab({ users = [], tasks = [], statuses = DEFAULT
   const phidOf = (id) => `PHID-TASK-${id}`;
   const calls = [];
   let mode = null;
+  // In 'pause' mode answers wait here until the mode changes.
+  const paused = [];
   const sockets = new Set();
   const nameOf = (s) => statuses.statusMap?.[s] ?? s;
   const listed = methods ?? [...ALLOWED];
@@ -74,6 +76,13 @@ export async function startFakePhab({ users = [], tasks = [], statuses = DEFAULT
     req.on('data', (d) => { raw += d; });
     req.on('end', () => {
       if (mode === 'hang') return;
+      if (mode === 'pause') {
+        paused.push(answer);
+        return;
+      }
+      answer();
+    });
+    function answer() {
       const method = (req.url ?? '').replace(/^\/api\//, '');
       let params = {};
       try { params = JSON.parse(new URLSearchParams(raw).get('params') ?? '{}'); } catch { /* keep empty */ }
@@ -86,7 +95,7 @@ export async function startFakePhab({ users = [], tasks = [], statuses = DEFAULT
       const handler = handlers[method];
       if (!handler) return reply({ result: null, error_code: 'ERR-BAD-METHOD', error_info: `Unknown method ${method}.` });
       reply({ result: handler(params), error_code: null, error_info: null });
-    });
+    }
   });
   server.on('connection', (s) => { sockets.add(s); s.on('close', () => sockets.delete(s)); });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -94,7 +103,11 @@ export async function startFakePhab({ users = [], tasks = [], statuses = DEFAULT
   return {
     url: `http://127.0.0.1:${server.address().port}`,
     calls,
-    fail(m) { mode = m; },
+    paused,
+    fail(m) {
+      mode = m;
+      if (m !== 'pause') paused.splice(0).forEach((answer) => answer());
+    },
     async close() {
       for (const s of sockets) s.destroy();
       await new Promise((resolve) => server.close(resolve));

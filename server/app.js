@@ -10,7 +10,7 @@ import * as links from './links.js';
 import * as meetings from './meetings.js';
 import { PhabError } from './phab/conduit.js';
 import { CHECKS, previewEpic, REFRESH_AFTER } from './phab/checks.js';
-import { refresh } from './phab/refresh.js';
+import { refresh, refreshAfterSave } from './phab/refresh.js';
 import * as schedule from './schedule.js';
 import { readState } from './state.js';
 
@@ -113,7 +113,7 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
       run(db, body, args, today);
       if (needsRefresh(body.name, args)) {
         // The command is saved. A refresh that cannot save its copy must not turn that into an error.
-        await refresh(db, phab, today).catch(() => console.error('The Phabricator copy could not be saved after a command.'));
+        await refreshAfterSave(db, phab, today).catch(() => console.error('The Phabricator copy could not be saved after a command.'));
       }
       return { json: readState(db, { configured: Boolean(phab) }) };
     }

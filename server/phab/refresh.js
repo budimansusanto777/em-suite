@@ -132,3 +132,12 @@ export function refresh(db, config, today) {
   }
   return running.get(db);
 }
+
+/**
+ * A refresh that reads after the latest save. One already running may have read the items before that save,
+ * so it is awaited, whatever its result, and then a new one is started or joined.
+ */
+export async function refreshAfterSave(db, config, today) {
+  await running.get(db)?.catch(() => {});
+  return refresh(db, config, today);
+}
