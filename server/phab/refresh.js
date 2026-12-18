@@ -41,8 +41,9 @@ async function read(db, config, today) {
 
   const linked = db.prepare(`SELECT phab_task AS task, phab_checklist AS checklist FROM items
     WHERE phab_checklist IS NOT NULL AND (done_on IS NULL OR done_on >= ?)`).all(addDays(today, -DONE_DAYS));
-  const pinned = db.prepare('SELECT task_id AS id FROM phab_pins').all().map((r) => r.id);
-  const ids = [...new Set([...linked.map((r) => num(r.task)), ...pinned].filter((n) => n !== null))];
+  // Hidden tasks are read too, so a closed or reassigned one is seen and its hide can reset.
+  const byHand = db.prepare('SELECT task_id AS id FROM phab_pins UNION SELECT task_id FROM phab_hidden').all().map((r) => r.id);
+  const ids = [...new Set([...linked.map((r) => num(r.task)), ...byHand].filter((n) => n !== null))];
   const epicIds = new Set(linked.filter((r) => r.checklist === 'epic').map((r) => num(r.task)).filter((n) => n !== null));
 
   const tasks = new Map();

@@ -146,6 +146,18 @@ test('a hide resets when the owner changes', async () => {
   assert.deepEqual(ids('phab_hidden'), [5002]);
 });
 
+test('hidden tasks are read again, so a closed one is updated and a hide whose owner left is reset', async () => {
+  await setup({ tasks: [...TREE, T(7001, { owner: ANN, status: 'resolved' }), T(7002, { owner: null }), T(7003, { owner: 'PHID-USER-other' })] }, `
+    INSERT INTO phab_tasks (id, phid, title, status, status_name, open, owner_phid, created_on, modified_on, closed_on) VALUES
+      (7001, 'PHID-TASK-7001', 'Task 7001', 'open', 'Open', 1, '${ANN}', '2026-12-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z', NULL),
+      (7002, 'PHID-TASK-7002', 'Task 7002', 'open', 'Open', 1, '${ANN}', '2026-12-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z', NULL),
+      (7003, 'PHID-TASK-7003', 'Task 7003', 'open', 'Open', 1, '${ANN}', '2026-12-01T03:00:00.000Z', '2026-12-01T03:00:00.000Z', NULL);
+    INSERT INTO phab_hidden (task_id, owner_phid, hidden_on) VALUES (7001, '${ANN}', '2026-12-10'), (7002, '${ANN}', '2026-12-10'), (7003, '${ANN}', '2026-12-10');`);
+  await refresh(db, cfg(), TODAY);
+  assert.deepEqual({ ...db.prepare('SELECT status, open FROM phab_tasks WHERE id = 7001').get() }, { status: 'resolved', open: 0 });
+  assert.deepEqual(ids('phab_hidden'), [7001]);
+});
+
 test('tasks no longer read are pruned unless something refers to them', async () => {
   await setup({}, `
     INSERT INTO phab_tasks (id, phid, title, status, status_name, open, owner_phid, created_on, modified_on, closed_on) VALUES
