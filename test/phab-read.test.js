@@ -1,4 +1,5 @@
 import test from 'node:test';
+import http from 'node:http';
 import assert from 'node:assert/strict';
 import { startFakePhab, DEFAULT_STATUSES } from './fake-phab.js';
 import { ALLOWED } from '../server/phab/conduit.js';
@@ -41,7 +42,7 @@ test('readTree stops on a loop', async () => {
   const fake = await startFakePhab({ tasks: [T(1, { parent: 10 }), T(10, { parent: 1 })] });
   try {
     const map = await readTree(cfg(fake), ['PHID-TASK-1'], new Set(ALLOWED));
-    assert.deepEqual(map.get('PHID-TASK-1'), [{ phid: 'PHID-TASK-10', depth: 1, leaf: true }]);
+    assert.deepEqual(map.get('PHID-TASK-1'), [{ phid: 'PHID-TASK-10', depth: 1, leaf: false }]);
   } finally { await fake.close(); }
 });
 
@@ -60,7 +61,7 @@ test('readTasks normalizes times and the closed date', async () => {
     assert.equal(c.closedOn, null);
     assert.equal(c.ownerPhid, null);
     const calls = fake.calls.length;
-    assert.deepEqual(await readTasks(cfg(fake), {}), []);
+    assert.deepEqual(await readTasks(cfg(fake), { openStatuses: ['open'] }), []);
     assert.equal(fake.calls.length, calls);
   } finally { await fake.close(); }
 });
@@ -93,4 +94,66 @@ test('readMethods, readUsers and readOpenAssigned', async () => {
     assert.deepEqual(await readOpenAssigned(cfg(fake), [], ['open']), []);
     assert.equal(fake.calls.length, n);
   } finally { await fake.close(); }
+});
+
+test('readTasks needs openStatuses and falls back to modifiedOn both ways', async () => {
+  const fake = await startFakePhab({ tasks: [T(5, { status: 'done' }), T(6)] });
+  try {
+    await assert.rejects(readTasks(cfg(fake), { ids: [5] }), (e) => e instanceof Error && e.name === 'Error');
+    const open = ['open', 'inprogress'];
+    const [a, b] = await readTasks(cfg(fake), { ids: [5, 6], openStatuses: open });
+    assert.equal(a.closedOn, new Date(1700000100 * 1000).toISOString());
+    assert.equal(b.closedOn, null);
+    const [c] = await readTasks(cfg(fake), { ids: [5], openStatuses: ['open', 'inprogress', 'done'] });
+    assert.equal(c.closedOn, null);
+  } finally { await fake.close(); }
+});
+
+test('readTree batches one edge.search call per level', async () => {
+  const fake = await startFakePhab({
+    tasks: [T(1), T(10, { parent: 1 }), T(11, { parent: 1 }), T(20, { parent: 10 }), T(21, { parent: 11 })],
+  });
+  try {
+    await readTree(cfg(fake), ['PHID-TASK-1'], new Set(ALLOWED));
+    const edges = fake.calls.filter((c) => c.method === 'edge.search');
+    assert.equal(edges.length, 3);
+    assert.deepEqual(edges[1].params.sourcePHIDs, ['PHID-TASK-10', 'PHID-TASK-11']);
+  } finally { await fake.close(); }
+});
+
+test('readTree chunks maniphest.query into groups of 100', async () => {
+  const kids = Array.from({ length: 101 }, (_, i) => T(100 + i, { parent: 1 }));
+  const fake = await startFakePhab({ tasks: [T(1), ...kids] });
+  try {
+    const methods = new Set([...ALLOWED].filter((m) => m !== 'edge.search'));
+    const map = await readTree(cfg(fake), ['PHID-TASK-1'], methods);
+    assert.equal(map.get('PHID-TASK-1').length, 101);
+    const sizes = fake.calls.filter((c) => c.method === 'maniphest.query').map((c) => c.params.phids.length);
+    assert.deepEqual(sizes, [1, 100, 1]);
+    assert.ok(fake.calls.filter((c) => c.method === 'maniphest.query').every((c) => c.params.limit === 100));
+  } finally { await fake.close(); }
+});
+
+test('readTree keeps a container a non-leaf when its only child was seen (diamond)', async () => {
+  const edges = [['A', 'X'], ['B', 'X'], ['E', 'A'], ['E', 'B']];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', (d) => { raw += d; });
+    req.on('end', () => {
+      const p = JSON.parse(new URLSearchParams(raw).get('params'));
+      const data = edges.filter(([s]) => p.sourcePHIDs.includes(s))
+        .map(([s, d]) => ({ sourcePHID: s, edgeType: 'task.subtask', destinationPHID: d }));
+      res.end(JSON.stringify({ result: { data, cursor: { after: null } }, error_code: null }));
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  try {
+    const config = { url: `http://127.0.0.1:${server.address().port}`, token: 'test-token-not-real' };
+    const map = await readTree(config, ['E'], new Set(ALLOWED));
+    assert.deepEqual(map.get('E'), [
+      { phid: 'A', depth: 1, leaf: false },
+      { phid: 'B', depth: 1, leaf: false },
+      { phid: 'X', depth: 2, leaf: true },
+    ]);
+  } finally { await new Promise((r) => { server.closeAllConnections(); server.close(r); }); }
 });

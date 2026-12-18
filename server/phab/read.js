@@ -2,6 +2,7 @@
 import { conduit, searchAll, PhabError } from './conduit.js';
 
 const MAX_DEPTH = 3;
+const QUERY_CHUNK = 100;
 const bad = () => new PhabError('Phabricator returned an unexpected answer.');
 const iso = (seconds) => new Date(seconds * 1000).toISOString();
 
@@ -40,7 +41,7 @@ export async function readUsersByPhid(config, phids) {
   return readUserMap(config, { phids }, 'phid');
 }
 
-// openStatuses is optional: when given, a closed task without dateClosed falls back to modifiedOn.
+// A closed task without dateClosed falls back to modifiedOn.
 function normalizeTask(t, openStatuses) {
   const f = t?.fields;
   if (!f || !Number.isInteger(t.id) || typeof t.phid !== 'string' || typeof f.name !== 'string'
@@ -48,7 +49,7 @@ function normalizeTask(t, openStatuses) {
     throw bad();
   }
   const modifiedOn = iso(f.dateModified);
-  const closed = Array.isArray(openStatuses) && !openStatuses.includes(f.status.value);
+  const closed = !openStatuses.includes(f.status.value);
   let closedOn = null;
   if (Number.isFinite(f.dateClosed)) closedOn = iso(f.dateClosed);
   else if (closed) closedOn = modifiedOn;
@@ -66,6 +67,7 @@ function normalizeTask(t, openStatuses) {
 }
 
 export async function readTasks(config, { ids = [], phids = [], openStatuses } = {}) {
+  if (!Array.isArray(openStatuses)) throw new Error('readTasks needs openStatuses');
   if (!ids.length && !phids.length) return [];
   const constraints = {};
   if (ids.length) constraints.ids = ids;
@@ -93,12 +95,15 @@ async function childrenOf(config, parents, methods) {
     }
     return out;
   }
-  const r = await conduit(config, 'maniphest.query', { phids: parents });
-  if (!r || typeof r !== 'object') throw bad();
-  for (const p of parents) {
-    const deps = Array.isArray(r) ? [] : r[p]?.dependsOnTaskPHIDs ?? [];
-    if (!Array.isArray(deps)) throw bad();
-    out.set(p, deps);
+  for (let i = 0; i < parents.length; i += QUERY_CHUNK) {
+    const chunk = parents.slice(i, i + QUERY_CHUNK);
+    const r = await conduit(config, 'maniphest.query', { phids: chunk, limit: QUERY_CHUNK });
+    if (!r || typeof r !== 'object') throw bad();
+    for (const p of chunk) {
+      const deps = Array.isArray(r) ? [] : r[p]?.dependsOnTaskPHIDs ?? [];
+      if (!Array.isArray(deps)) throw bad();
+      out.set(p, deps);
+    }
   }
   return out;
 }
@@ -112,14 +117,15 @@ async function walk(config, epic, methods) {
     const next = [];
     for (const parent of level) {
       const fresh = [];
-      for (const c of kids.get(parent) ?? []) {
+      const all = kids.get(parent) ?? [];
+      for (const c of all) {
         if (seen.has(c)) continue;
         seen.add(c);
         fresh.push(c);
       }
-      // A parent found at the previous depth is a leaf when it has no unseen children.
+      // A node is a leaf only when it has no subtasks at all, seen or not.
       const self = nodes.find((n) => n.phid === parent);
-      if (self) self.leaf = fresh.length === 0;
+      if (self) self.leaf = all.length === 0;
       for (const c of fresh) {
         nodes.push({ phid: c, depth, leaf: true });
         next.push(c);
