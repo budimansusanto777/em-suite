@@ -89,8 +89,37 @@ ALTER TABLE items ADD COLUMN result TEXT NOT NULL DEFAULT '';
 PRAGMA user_version = 4;
 `;
 
+/** Read-only copy of Phabricator tasks, plus the links the lead makes by hand. */
+const PHAB = `
+ALTER TABLE engineers ADD COLUMN phab_username TEXT;
+ALTER TABLE engineers ADD COLUMN phab_phid TEXT;
+ALTER TABLE types ADD COLUMN oncall INTEGER NOT NULL DEFAULT 0;
+-- NULL: phab_task is only a link. 'epic': checklist = the epic's subtasks for this engineer. 'task': checklist = phab_task itself.
+ALTER TABLE items ADD COLUMN phab_checklist TEXT;
+CREATE TABLE phab_tasks (
+  id INTEGER PRIMARY KEY,
+  phid TEXT NOT NULL, title TEXT NOT NULL,
+  status TEXT NOT NULL, status_name TEXT NOT NULL,
+  open INTEGER NOT NULL,
+  owner_phid TEXT,
+  created_on TEXT NOT NULL, modified_on TEXT NOT NULL, closed_on TEXT
+);
+CREATE TABLE phab_subtasks (epic_id INTEGER NOT NULL, task_id INTEGER NOT NULL, depth INTEGER NOT NULL, leaf INTEGER NOT NULL, PRIMARY KEY (epic_id, task_id));
+CREATE TABLE phab_pins (
+  task_id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, created_on TEXT NOT NULL
+);
+CREATE TABLE phab_hidden (task_id INTEGER PRIMARY KEY, owner_phid TEXT, hidden_on TEXT NOT NULL);
+-- done_statuses: JSON array of closed status values that count as done. statuses: JSON array of { value, name, open }.
+CREATE TABLE phab_meta (
+  id INTEGER PRIMARY KEY CHECK (id = 1), read_at TEXT, error TEXT,
+  done_statuses TEXT NOT NULL DEFAULT '["resolved"]', statuses TEXT NOT NULL DEFAULT '[]'
+);
+INSERT INTO phab_meta (id) VALUES (1);
+PRAGMA user_version = 5;
+`;
+
 /** One script per version, oldest first. */
-export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS];
+export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS, PHAB];
 
 /** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {

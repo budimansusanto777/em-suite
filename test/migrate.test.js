@@ -28,10 +28,10 @@ test('an old database is copied first, then upgraded without changing its data',
   assert.deepEqual([item.title, item.currentEnd, item.holds, item.history[0].causeHold], ['P', '2026-12-21', [], 0]);
   assert.equal(readState(db).meetings[0].topics[0].status, null);
   db.close();
-  assert.equal(version(path), 4);
+  assert.equal(version(path), UPGRADES.length);
   const copies = readdirSync(join(dir, 'backups'));
   assert.equal(copies.length, 1);
-  assert.match(copies[0], /^before-version-4-\d{8}-\d{9}\.db$/);
+  assert.match(copies[0], /^before-version-5-\d{8}-\d{9}\.db$/);
   assert.equal(version(join(dir, 'backups', copies[0])), 1);
   openDb(path).close();
   assert.deepEqual(readdirSync(join(dir, 'backups')), copies);
@@ -49,7 +49,7 @@ test('a failed upgrade leaves no half-done data', () => {
   after.exec('DROP TABLE one_open_hold');
   after.close();
   openDb(path).close();
-  assert.equal(version(path), 4);
+  assert.equal(version(path), UPGRADES.length);
 });
 
 test('a new database needs no copy, and a newer version is rejected', () => {
@@ -78,7 +78,7 @@ test('projects from version 2 become Normal, other schedules stay without priori
   const db = openDb(path);
   assert.deepEqual(readState(db).items.map((i) => [i.title, i.priority]), [['P', 'medium'], ['Hotfix', null]]);
   db.close();
-  assert.equal(version(path), 4);
+  assert.equal(version(path), UPGRADES.length);
 });
 
 test('version 3 gets follow ups and empty results, old action items stay', () => {
@@ -90,4 +90,26 @@ test('version 3 gets follow ups and empty results, old action items stay', () =>
   assert.deepEqual([state.items[0].result, state.followUps], ['', []]);
   assert.deepEqual(state.actions, [{ id: 1, engineerId: 1, text: 'Old', fromMeetingId: 1, doneMeetingId: null, due: null, itemId: null }]);
   db.close();
+});
+
+function version4() {
+  const db = new DatabaseSync(path);
+  db.exec(`${UPGRADES.slice(0, 4).join('\n')}
+    INSERT INTO engineers (name) VALUES ('A'); INSERT INTO okrs (code, name) VALUES ('OKR-1', 'One');
+    INSERT INTO items (type_id, okr_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (1, 1, 'P', 1, '2026-12-07', '2026-12-18', '2026-12-21', 10);`);
+  db.close();
+}
+test('version 4 upgrades to 5 with a backup and no data change', () => {
+  version4();
+  const up = openDb(path), s = readState(up);
+  assert.equal(version(path), 5);
+  assert.equal(s.items[0].title, 'P');
+  assert.equal(s.items[0].phabChecklist, null);
+  assert.equal(s.engineers[0].phabUsername, null);
+  assert.equal(s.types.find((t) => t.name === 'OKR').oncall, false);
+  assert.deepEqual(s.phab.doneStatuses, ['resolved']);
+  assert.equal(s.phab.configured, false);
+  assert.ok(!JSON.stringify(s).includes('phab_phid') && !JSON.stringify(s).includes('phabPhid'));
+  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith('before-version-5-')));
+  up.close();
 });

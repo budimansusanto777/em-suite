@@ -1,20 +1,22 @@
+export const emptyPhab = () => ({ configured: false, readAt: null, error: null, statuses: [], doneStatuses: ['resolved'], notMapped: { outside: [], noAssignee: [], hidden: [] } });
+
 /** The mockup's data on 2026-12-15, in the shape of GET /api/state. Fresh copy on every call. */
 export function sampleState() {
   let stepId = 100;
   const steps = (...texts) => texts.map((t) => ({ id: stepId++, text: t.replace('+', ''), done: t.startsWith('+') }));
   const item = (o) => ({
-    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, priority: o.okrId ? 'medium' : null, result: '', steps: [], history: [], holds: [], ...o,
+    okrId: null, title: '', description: '', currentEnd: o.plannedEnd, doneOn: null, doneReported: false, phabTask: null, phabChecklist: null, phabLast: null, priority: o.okrId ? 'medium' : null, result: '', steps: [], history: [], holds: [], ...o,
   });
   return {
-    engineers: [1, 2, 3].map((id) => ({ id, name: `Engineer ${'ABC'[id - 1]}`, active: true })),
+    engineers: [1, 2, 3].map((id) => ({ id, name: `Engineer ${'ABC'[id - 1]}`, active: true, phabUsername: null })),
     semesters: [
       { id: 1, name: 'Semester 2 2026', start: '2026-07-01', end: '2026-12-31' },
       { id: 2, name: 'Semester 1 2027', start: '2027-01-01', end: '2027-06-30' },
     ],
     types: [
-      { id: 1, name: 'OKR', color: '#0f5c4d', away: false, builtin: true },
-      { id: 2, name: 'Adhoc', color: '#d39a2d', away: false, builtin: false },
-      { id: 3, name: 'Leave', color: '#66788a', away: true, builtin: false },
+      { id: 1, name: 'OKR', color: '#0f5c4d', away: false, builtin: true, oncall: false },
+      { id: 2, name: 'Adhoc', color: '#d39a2d', away: false, builtin: false, oncall: false },
+      { id: 3, name: 'Leave', color: '#66788a', away: true, builtin: false, oncall: false },
     ],
     okrs: ['Faster approval', 'Due date reminders', 'Team dashboard', 'Clean up alerts', 'Migrate old cron jobs', 'API documentation']
       .map((name, n) => ({ id: n + 1, code: `OKR-${n + 1}`, name, semesterId: n === 5 ? 2 : 1 })),
@@ -47,6 +49,7 @@ export function sampleState() {
       { id: 4, engineerId: 2, text: 'Create a Phabricator task for OKR-2', fromMeetingId: 4, doneMeetingId: null },
     ].map((a) => ({ due: null, itemId: null, ...a })),
     followUps: [],
+    phab: emptyPhab(),
   };
 }
 
@@ -66,7 +69,7 @@ export function leaveShifted() {
   });
   state.items.push({
     id: 20, typeId: 3, okrId: null, title: '', description: '', engineerId: 1, start: '2026-12-14', plannedEnd: '2026-12-15', currentEnd: '2026-12-15',
-    estimate: 2, doneOn: null, doneReported: false, phabTask: null, priority: null, result: '', steps: [], history: [], holds: [],
+    estimate: 2, doneOn: null, doneReported: false, phabTask: null, phabChecklist: null, phabLast: null, priority: null, result: '', steps: [], history: [], holds: [],
   });
   return state;
 }

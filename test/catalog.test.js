@@ -43,7 +43,7 @@ test('a transaction is rolled back completely', () => {
 test('a new engineer gets an open meeting', () => {
   saveEngineers(db, { list: [{ name: ' Engineer A ', active: true, meetingDate: '2026-12-15' }] });
   const s = readState(db);
-  assert.deepEqual(s.engineers, [{ id: s.engineers[0].id, name: 'Engineer A', active: true }]);
+  assert.deepEqual(s.engineers, [{ id: s.engineers[0].id, name: 'Engineer A', active: true, phabUsername: null }]);
   assert.equal(s.meetings.length, 1);
   assert.deepEqual(s.meetings[0], { id: s.meetings[0].id, engineerId: s.engineers[0].id, date: '2026-12-15', note: '', closed: false, topics: [] });
 });
