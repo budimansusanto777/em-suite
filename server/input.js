@@ -35,3 +35,19 @@ export function projectId(db, id, field) {
   if (!existing(db, 'items', id).okr_id) throw new InputError('Choose an OKR project.', field);
   return id;
 }
+
+/** A Phabricator task number such as T12345, trimmed and upper-cased. */
+export function taskNumber(value, field) {
+  const clean = String(value ?? '').trim().toUpperCase();
+  if (!/^T\d+$/.test(clean)) throw new InputError('Write T followed by digits, such as T12345.', field);
+  return clean;
+}
+
+/** One engineer has at most one project per epic. */
+export function refuseSecondEpicProject(db, id) {
+  const clash = db.prepare(`SELECT i.phab_task AS task, e.name FROM items i
+    JOIN items other ON other.engineer_id = i.engineer_id AND other.phab_task = i.phab_task AND other.phab_checklist = 'epic' AND other.id <> i.id
+    JOIN engineers e ON e.id = i.engineer_id
+    WHERE i.id = ? AND i.phab_checklist = 'epic'`).get(id);
+  if (clash) throw new InputError(`${clash.task} is already a project of ${clash.name}`, 'epic');
+}

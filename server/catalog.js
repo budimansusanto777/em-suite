@@ -5,18 +5,32 @@ const newId = (result) => Number(result.lastInsertRowid);
 const flag = (value) => (value ? 1 : 0);
 const NAME = 'Name is required.';
 
-export function saveEngineers(db, { list }) {
-  tx(db, () => list.forEach((e, row) => {
-    const name = text(e.name, 'name', NAME, row);
-    if (e.id) {
-      existing(db, 'engineers', e.id);
-      db.prepare('UPDATE engineers SET name = ?, active = ? WHERE id = ?').run(name, flag(e.active), e.id);
-      return;
+/** `e.phab` is only trusted when the Phabricator check filled it in (`phabChecked`). */
+export function saveEngineers(db, { list, phabChecked }) {
+  tx(db, () => {
+    const named = [];
+    list.forEach((e, row) => {
+      const name = text(e.name, 'name', NAME, row);
+      let id = e.id;
+      if (id) {
+        existing(db, 'engineers', id);
+        db.prepare('UPDATE engineers SET name = ?, active = ? WHERE id = ?').run(name, flag(e.active), id);
+      } else {
+        const meetingDate = date(e.meetingDate, 'meetingDate', row);
+        id = newId(db.prepare('INSERT INTO engineers (name, active) VALUES (?, ?)').run(name, flag(e.active)));
+        db.prepare('INSERT INTO meetings (engineer_id, date) VALUES (?, ?)').run(id, meetingDate);
+      }
+      if (phabChecked !== true || !e.phab) return;
+      db.prepare('UPDATE engineers SET phab_username = ?, phab_phid = ? WHERE id = ?').run(e.phab.username, e.phab.phid, id);
+      if (e.phab.username) named.push({ row, id, username: e.phab.username });
+    });
+    // Checked after every row is saved, so two engineers can swap usernames in one save.
+    const other = db.prepare('SELECT name FROM engineers WHERE phab_username = ? AND id <> ?');
+    for (const { row, id, username } of named) {
+      const clash = other.get(username, id);
+      if (clash) throw new InputError(`${username} is already used by ${clash.name}.`, 'phabUsername', row);
     }
-    const meetingDate = date(e.meetingDate, 'meetingDate', row);
-    const id = newId(db.prepare('INSERT INTO engineers (name, active) VALUES (?, ?)').run(name, flag(e.active)));
-    db.prepare('INSERT INTO meetings (engineer_id, date) VALUES (?, ?)').run(id, meetingDate);
-  }));
+  });
 }
 
 /** Deletes rows of `table` that are missing from `list`, refusing with `message(row)` when one is in use. */

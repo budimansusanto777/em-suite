@@ -19,7 +19,8 @@ export function clearPhabCache() {
 
 const num = (task) => (typeof task === 'string' && /^T\d+$/.test(task) ? Number(task.slice(1)) : null);
 
-async function server(config) {
+/** This Phabricator's statuses and methods, read once per process. Refuses an install that is too old. */
+export async function phabServer(config) {
   if (!cache.has(config.url)) {
     const statuses = await readStatuses(config);
     const methods = await readMethods(config);
@@ -36,7 +37,7 @@ function cutoff(db, today) {
 }
 
 async function read(db, config, today) {
-  const { statuses, methods } = await server(config);
+  const { statuses, methods } = await phabServer(config);
   const openStatuses = statuses.filter((s) => s.open).map((s) => s.value);
 
   const linked = db.prepare(`SELECT phab_task AS task, phab_checklist AS checklist FROM items

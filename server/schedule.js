@@ -1,7 +1,8 @@
 import { awayRanges, estimateFor, PRIORITIES } from '../shared/calc.js';
 import { addDays, addWeekdays, weekdaysAfter } from '../shared/dates.js';
 import { InputError, tx } from './db.js';
-import { date, existing, text } from './input.js';
+import { date, existing, refuseSecondEpicProject, taskNumber, text } from './input.js';
+import { setChecklistSource } from './links.js';
 import { readState } from './state.js';
 
 const typeOf = (db, item) => existing(db, 'types', item.type_id);
@@ -82,6 +83,23 @@ function push(db, cause, { itemId, days }) {
   moveTarget(db, target, addWeekdays(target.current_end, days), causeText(db, cause), cause);
 }
 
+/**
+ * The Phabricator task behind a new item: an epic for an OKR project, or a task for other work.
+ * Only args the Phabricator check passed (`phabChecked`) count, so without settings both are ignored.
+ */
+function newLink(type, { epic, fromTask, phabChecked }) {
+  if (phabChecked !== true) return null;
+  if (epic) {
+    if (!type.builtin) throw new InputError('Only OKR projects can follow an epic.', 'epic');
+    return { task: epic, checklist: 'epic' };
+  }
+  if (fromTask) {
+    if (type.builtin || type.away) throw new InputError('Only adhoc work can follow one task.', 'fromTask');
+    return { task: taskNumber(fromTask, 'fromTask'), checklist: 'task' };
+  }
+  return null;
+}
+
 export function addItem(db, args) {
   return tx(db, () => {
     const { typeId, engineerId, start, end } = args;
@@ -89,12 +107,16 @@ export function addItem(db, args) {
     existing(db, 'engineers', engineerId);
     range(start, end, 'end');
     const c = content(db, type, args);
+    const link = newLink(type, args);
     const { lastInsertRowid } = db.prepare(`
-      INSERT INTO items (type_id, okr_id, title, engineer_id, description, start, planned_end, current_end, estimate, priority)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .run(typeId, c.okrId, c.title, engineerId, c.description, start, end, end, estimate(db, engineerId, start, end), c.priority);
+      INSERT INTO items (type_id, okr_id, title, engineer_id, description, start, planned_end, current_end, estimate, priority, phab_task, phab_checklist)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(typeId, c.okrId, c.title, engineerId, c.description, start, end, end, estimate(db, engineerId, start, end), c.priority,
+        link?.task ?? null, link?.checklist ?? null);
     const id = Number(lastInsertRowid);
-    replaceSteps(db, id, c.steps);
+    refuseSecondEpicProject(db, id);
+    // The checklist of a linked item comes from Phabricator, so it gets no manual steps.
+    if (!link) replaceSteps(db, id, c.steps);
     if (args.push) push(db, existing(db, 'items', id), args.push);
     return id;
   });
@@ -120,7 +142,11 @@ export function updateItem(db, args) {
         .run(engineerId, estimate(db, engineerId, start, plannedEnd), id);
     }
     db.prepare('UPDATE items SET title = ?, description = ?, okr_id = ?, priority = ? WHERE id = ?').run(c.title, c.description, c.okrId, c.priority, id);
-    replaceSteps(db, id, c.steps);
+    // Manual steps are replaced only while the checklist is manual before and after, so switching never loses them.
+    const source = args.phabChecked === true ? args.checklist ?? (args.epic ? 'epic' : null) : null;
+    if (source) setChecklistSource(db, { id, source, epic: args.epic, phabChecked: true });
+    refuseSecondEpicProject(db, id);
+    if (old.phab_checklist === null && existing(db, 'items', id).phab_checklist === null) replaceSteps(db, id, c.steps);
   });
 }
 
@@ -234,12 +260,12 @@ export function reopenItem(db, { id }) {
   });
 }
 
+/** The plain link of an item whose checklist is manual. An empty task removes it. */
 export function setPhabTask(db, { id, task }) {
   tx(db, () => {
-    work(db, id);
-    const clean = String(task ?? '').trim().toUpperCase();
-    if (clean && !/^T\d+$/.test(clean)) throw new InputError('Write T followed by digits, such as T12345.', 'task');
-    db.prepare('UPDATE items SET phab_task = ? WHERE id = ?').run(clean || null, id);
+    if (work(db, id).phab_checklist !== null) throw new InputError('Change the epic through Edit.', 'task');
+    const clean = String(task ?? '').trim() ? taskNumber(task, 'task') : null;
+    db.prepare('UPDATE items SET phab_task = ? WHERE id = ?').run(clean, id);
   });
 }
 

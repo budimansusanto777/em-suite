@@ -6,7 +6,10 @@ import { todayLocal } from '../shared/dates.js';
 import * as catalog from './catalog.js';
 import { InputError, tx } from './db.js';
 import * as followups from './followups.js';
+import * as links from './links.js';
 import * as meetings from './meetings.js';
+import { PhabError } from './phab/conduit.js';
+import { CHECKS, previewEpic, REFRESH_AFTER } from './phab/checks.js';
 import { refresh } from './phab/refresh.js';
 import * as schedule from './schedule.js';
 import { readState } from './state.js';
@@ -21,7 +24,7 @@ const HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 };
 
-const COMMANDS = new Map(Object.entries({ ...catalog, ...schedule, ...meetings, ...followups }));
+const COMMANDS = new Map(Object.entries({ ...catalog, ...schedule, ...meetings, ...followups, ...links }));
 /** Commands that count as discussing the item when sent from the 1 on 1 page. */
 const DISCUSSES = { setTarget: 'late', finishItem: 'done' };
 
@@ -47,10 +50,23 @@ async function readBody(req) {
   }
 }
 
-function run(db, body, today) {
-  const command = COMMANDS.get(body?.name);
-  if (!command) throw new HttpError(400, 'Unknown command.');
-  const args = body.args ?? {};
+/**
+ * The args of a command. `phabChecked` is only ever set by a Phabricator check, never by the browser.
+ * The checks read Phabricator here, before the transaction, because no network call may run inside one.
+ */
+async function checkedArgs(db, phab, body) {
+  if (!COMMANDS.has(body?.name)) throw new HttpError(400, 'Unknown command.');
+  const raw = body.args ?? {};
+  const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw, phabChecked: false } : raw;
+  return phab && CHECKS[body.name] ? CHECKS[body.name](db, phab, args) : args;
+}
+
+/** True when the command may have linked a checklist that the copy does not hold yet. */
+const needsRefresh = (name, args) => REFRESH_AFTER.has(name) && args?.phabChecked === true
+  && Boolean(args.epic || args.fromTask || ['epic', 'task'].includes(args.checklist ?? args.source));
+
+function run(db, body, args, today) {
+  const command = COMMANDS.get(body.name);
   tx(db, () => {
     command(db, args, today);
     if (body.inMeeting && Object.hasOwn(DISCUSSES, body.name)) {
@@ -91,8 +107,24 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
     if (route === 'GET /api/state') return { json: readState(db, { configured: Boolean(phab) }) };
     if (route === 'POST /api/command') {
       checkWrite(req, hosts);
-      run(db, await readBody(req), todayLocal(now()));
+      const body = await readBody(req);
+      const args = await checkedArgs(db, phab, body);
+      const today = todayLocal(now());
+      run(db, body, args, today);
+      if (needsRefresh(body.name, args)) {
+        // The command is saved. A refresh that cannot save its copy must not turn that into an error.
+        await refresh(db, phab, today).catch(() => console.error('The Phabricator copy could not be saved after a command.'));
+      }
       return { json: readState(db, { configured: Boolean(phab) }) };
+    }
+    if (req.method === 'GET' && req.url.startsWith('/api/phab/task?')) {
+      if (!phab) throw new HttpError(400, 'Phabricator is not set up.');
+      try {
+        return { json: await previewEpic(phab, new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)).get('id')) };
+      } catch (error) {
+        if (error instanceof PhabError) throw new HttpError(400, 'Phabricator could not be reached.');
+        throw error;
+      }
     }
     if (route === 'POST /api/phab/refresh') {
       checkWrite(req, hosts);
