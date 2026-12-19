@@ -1,6 +1,7 @@
 // Timeline section: open Phabricator work that no project or on-call turn holds yet. Nothing here changes Phabricator.
+import { adhocType } from '../forms.js';
+import { byId, esc, fmt, plural } from '../ui.js';
 import { pinTargets, readAgain, readNote, rowMeta } from '../phab.js';
-import { esc, fmt, plural } from '../ui.js';
 
 const button = (act, row, text) => `<button class="btn" data-act="${act}" data-v="${esc(row.task)}">${text}</button>`;
 const link = (act, row, text) => `<button class="link" data-act="${act}" data-v="${esc(row.task)}" aria-label="${text} ${esc(row.task)}">${text}</button>`;
@@ -11,8 +12,9 @@ function line(state, row, when, acts) {
 
 function group(state, heading, rows) {
   if (!rows.length) return '';
+  const adhoc = adhocType(state);
   const items = rows.map((row) => line(state, row, `created ${fmt(row.createdOn)}`,
-    `${pinTargets(state, row).length ? button('pinOpen', row, 'Add to project') : ''}${link('hideTask', row, 'Hide')}`));
+    `${pinTargets(state, row).length ? button('pinOpen', row, 'Add to project') : ''}${adhoc && byId(state.engineers, row.engineerId)?.active ? button('makeAdhoc', row, 'Make adhoc') : ''}${link('hideTask', row, 'Hide')}`));
   return `<h3>${heading} <span class="count">${rows.length}</span></h3><ul class="list">${items.join('')}</ul>`;
 }
 

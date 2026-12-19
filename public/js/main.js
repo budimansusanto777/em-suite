@@ -2,7 +2,7 @@ import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
-import { epicPreview, pinForm, settingsForm } from './phab.js';
+import { epicPreview, pinForm, settingsForm, unmappedRow } from './phab.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderFollow } from './pages/follow.js';
 import { renderMeet } from './pages/meet.js';
@@ -361,7 +361,7 @@ const submits = {
   item: (v) => ['addItem', {
     typeId: Number(v.typeId), okrId: idOrNull(v.okrId), priority: v.priority, title: v.title, engineerId: Number(v.engineerId), description: v.description,
     steps: lines(v.steps), start: v.start, end: v.end, push: v.pushItemId ? { itemId: Number(v.pushItemId), days: Number(v.pushDays) } : null,
-    epic: v.epic || undefined,
+    epic: v.epic || undefined, fromTask: v.fromTask || undefined,
   }],
   edit: (v, id) => {
     const { start, plannedEnd } = byId(state.items, id) ?? {};
@@ -513,6 +513,10 @@ const actions = {
   pinOpen: (v) => {
     const html = pinForm(state, v, 'project');
     if (html) open(html);
+  },
+  makeAdhoc: (v) => {
+    const row = unmappedRow(state, v);
+    if (row) openItemForm({ fromTask: v, title: row.title, engineerId: row.engineerId, start: row.createdOn, end: '', status: row.statusName });
   },
   phabSettings: () => open(settingsForm(state)),
   seeUnmapped: () => {

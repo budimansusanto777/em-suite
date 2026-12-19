@@ -37,15 +37,23 @@ function checklistField(item) {
     .map(([value, text]) => `<option value="${value}"${(item.phabChecklist ?? 'manual') === value ? ' selected' : ''}>${text}</option>`).join('')}</select></label>`;
 }
 
-export function itemForm(state, { okrId, engineerId, start, end }) {
+/** The type a task becomes: the first one that is not a project, not away and not on-call. */
+export const adhocType = (state) => state.types.find((t) => !t.builtin && !t.away && !t.oncall);
+
+/** The box that names the task an adhoc is made from. */
+const taskBox = (state, { fromTask, title, engineerId, status }) => `<input type="hidden" name="fromTask" value="${esc(fromTask)}">
+    <div class="box"><p><b>${esc(fromTask)} ${esc(title)}</b></p><p class="muted">Assigned to ${esc(byId(state.engineers, engineerId)?.phabUsername)} · ${esc(status)}</p></div>`;
+
+export function itemForm(state, { okrId, engineerId, start, end, fromTask, title: taskTitle, status }) {
   const types = state.types.filter((t) => !t.builtin || state.okrs.length);
-  const type = okrId ? types.find((t) => t.builtin) : types.find((t) => !t.builtin && !t.away) ?? types[0];
+  const type = fromTask ? adhocType(state) : okrId ? types.find((t) => t.builtin) : types.find((t) => !t.builtin && !t.away) ?? types[0];
   const open = state.items.filter((i) => i.okrId && !i.doneOn && !isDeprio(i));
-  return form('item', null, `${title(okrId ? 'Add project' : 'Add schedule')}
+  return form('item', null, `${title(fromTask ? `Make adhoc from ${fromTask}` : okrId ? 'Add project' : 'Add schedule')}
+    ${fromTask ? taskBox(state, { fromTask, title: taskTitle, engineerId, status }) : ''}
     <label class="f">Type<select name="typeId" id="type">${opts(types.map((t) => [t.id, t.name]), type?.id)}</select></label>
     ${okrField(state, okrId)}
     ${configured(state) && types.some((t) => t.builtin) ? `${epicField('')}<div id="epicPreview" class="box" hidden></div>` : ''}
-    <label class="f"><span id="titleL">Work name</span><input name="title" required></label>
+    <label class="f"><span id="titleL">Work name</span><input name="title" value="${esc(taskTitle)}" required></label>
     ${priorityField()}
     ${engineerField(state, engineerId)}
     ${bodyFields()}
