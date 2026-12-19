@@ -16,7 +16,7 @@ Open http://localhost:4817. Press `Ctrl+C` in the terminal to stop.
 
 ## First time
 
-1. On the Timeline, open the **Manage** menu, choose **Engineer**, and fill in each name and the date of their first 1 on 1.
+1. Open **Settings** at the top right, choose **Engineer**, and fill in each name and the date of their first 1 on 1.
 2. In the same menu, choose **Semester** and fill in its start and end dates.
 3. On the OKR page, add the OKRs one by one. An OKR code must be unique, also across semesters.
 4. Schedule projects: click or drag across dates in an engineer's row, or choose **Add project** on the OKR page. One OKR can have several projects with different engineers.
@@ -100,7 +100,7 @@ EM-Suite can read your engineers' tasks from Phabricator. It only reads. It neve
 
 A project linked to an epic gets a checklist of the subtasks assigned to its engineer. A step counts as done when it is Resolved in Phabricator, or when you tick it in EM-Suite because the ticket was not closed yet. A tick stays in EM-Suite and belongs to that project: if the task moves to another engineer, it arrives on their project unticked.
 
-Turn it on in the Timeline under **Manage, Phabricator**. While it is off, nothing about Phabricator shows anywhere and the app never contacts it. Turning it off keeps linked epics, usernames, added tasks and ticks, and they come back when it is turned on again.
+Turn it on under **Settings, Phabricator** at the top right. While it is off, nothing about Phabricator shows anywhere and the app never contacts it. Turning it off keeps linked epics, usernames, added tasks and ticks, and they come back when it is turned on again.
 
 The dialog needs an address and a Conduit token (create one in Phabricator under Settings, then Conduit API Tokens). Save checks that Phabricator answers. What you type is kept in `phabricator.json` next to the database, readable by your user only. It is never stored in the database and never copied into backups. The token is never shown again: leave its field empty to keep it, or type a new one to replace it.
 

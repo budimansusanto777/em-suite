@@ -58,8 +58,6 @@ export function renderTimeline(state, view, today) {
 
   return `<div class="top"><h1>${title(state, engineers, today)}</h1><div class="tools">
       <label class="f">Range<select id="timelineRange">${opts(ranges, semester?.id ?? `w${view.weeks ?? WEEKS}`)}</select></label>
-      <details class="menu"><summary class="btn">Manage</summary><ul>
-        <li><button class="link" data-act="engineers">Engineer</button></li><li><button class="link" data-act="semesters">Semester</button></li><li><button class="link" data-act="types">Schedule types</button></li><li><button class="link" data-act="phabSettings">Phabricator</button></li></ul></details>
       <button class="btn main" data-act="addItem">Add schedule</button></div></div>
     <div class="board time scroll" tabindex="0" role="region" aria-label="Timeline per engineer"><div class="inner" style="--min:${NAME_WIDTH + days * ax.dayWidth}px">
       <div class="row ruler"><div class="who"></div>${ruler(ax, bands)}</div>${engineers.map(row).join('')}</div></div>

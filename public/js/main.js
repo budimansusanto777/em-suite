@@ -17,8 +17,8 @@ const app = $('#app'), dialog = $('#dlg'), notice = $('#notice');
 
 const pages = {
   timeline: { name: 'Timeline', render: renderTimeline, view: { semesterId: null, weeks: 8 } },
-  okr: { name: 'OKR', render: renderOkr, view: null },
   dash: { name: 'Dashboard', render: renderDashboard, view: { semesterId: undefined, engineerId: null, filter: null } },
+  okr: { name: 'OKR', render: renderOkr, view: null },
   meet: { name: '1 on 1', render: renderMeet, view: { engineerId: null, drafts: {}, newAction: '' } },
   follow: { name: 'Follow Up', render: renderFollow, view: { status: 'open', group: 'due', person: '', just: new Set() } },
   report: { name: 'Report', render: renderReport, view: { engineerId: null } },
@@ -406,7 +406,7 @@ function showReport({ from, to, engineerId }) {
 }
 
 /**
- * Saves Manage, Phabricator. The server checks the connection, so the dialog stays open when Phabricator does not answer.
+ * Saves Settings, Phabricator. The server checks the connection, so the dialog stays open when Phabricator does not answer.
  * The token field is sent only when something was typed in it.
  */
 async function savePhabSettings(form, button) {

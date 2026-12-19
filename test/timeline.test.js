@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyState, leaveShifted, sampleState, TODAY } from './fixture.js';
@@ -45,9 +46,12 @@ test('the range picker marks the one in use', () => {
   assert.match(renderTimeline(s, { semesterId: 2 }, TODAY), /<option value="2" selected>Semester 1 2027/);
 });
 
-test('engineers, semesters, and types are managed from one menu', () => {
-  const menu = renderTimeline(sampleState(), VIEW, TODAY).match(/<details class="menu">.*?<\/details>/s)[0];
+test('settings live in the header on every page, not in the Timeline', () => {
+  const header = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').match(/<header>.*?<\/header>/s)[0];
+  const menu = header.match(/<details class="menu" id="settings"><summary class="hbtn">Settings<\/summary>.*?<\/details>/s)[0];
   assert.deepEqual([...menu.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['engineers', 'semesters', 'types', 'phabSettings']);
+  assert.ok(header.indexOf('id="settings"') < header.indexOf('id="theme"'), 'Settings sits before Dark mode');
+  assert.doesNotMatch(renderTimeline(sampleState(), VIEW, TODAY), /class="menu"|Manage/);
 });
 
 test('semester boundaries stay visible', () => {

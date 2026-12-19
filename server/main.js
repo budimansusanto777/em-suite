@@ -30,7 +30,7 @@ server.listen(PORT, '127.0.0.1', () => {
   console.log(`EM-Suite is running at ${URL}\nPress Ctrl+C to stop.`);
   const phab = settings.config, { enabled, problem } = settings.view();
   if (problem) console.error(`Phabricator: ${problem}`);
-  if (!enabled) console.log('Phabricator: off. Turn it on under Manage, Phabricator.');
+  if (!enabled) console.log('Phabricator: off. Turn it on under Settings, Phabricator.');
   if (phab) {
     const extras = [phab.fromArcrc && 'settings from ~/.arcrc', phab.certPath && `client certificate ${phab.certPath}`].filter(Boolean);
     console.log(`Phabricator: ${phab.url}${extras.length ? ` (${extras.join(', ')})` : ''}`);

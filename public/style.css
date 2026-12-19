@@ -47,9 +47,13 @@ nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; b
 nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 nav a:active { background: rgb(255 255 255 / .12); }
 nav a[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
-#theme { min-height: 44px; padding: 0 12px; border: 1px solid #82948c; border-radius: 4px; background: none; color: #fff; }
-#theme:hover { background: rgb(255 255 255 / .1); }
-#theme:active { background: rgb(255 255 255 / .2); }
+/* Header buttons: Settings and Dark mode. */
+.hbtn { min-height: 44px; padding: 0 12px; border: 1px solid #82948c; border-radius: 4px; background: none; color: #fff; font: inherit; }
+.hbtn:hover { background: rgb(255 255 255 / .1); }
+.hbtn:active, .menu[open] > .hbtn { background: rgb(255 255 255 / .2); }
+header .menu { margin-right: 8px; }
+/* The header is white on dark; the open list is a normal surface. */
+header .menu ul { color: var(--ink); }
 #notice { padding: 12px 32px; background: var(--late); color: var(--on); font-weight: 600; }
 /* Takes the focus after a page change, for screen readers. It is not a control. */
 main { max-width: 1440px; margin: 0 auto; padding: 32px 32px 64px; outline: 0; }

@@ -10,7 +10,10 @@
 <script type="module" src="/js/main.js"></script>
 </head>
 <body>
-<header><strong>EM-Suite</strong><nav aria-label="Pages" id="nav"></nav><button type="button" id="theme" data-act="theme">Dark mode</button></header>
+<header><strong>EM-Suite</strong><nav aria-label="Pages" id="nav"></nav>
+<details class="menu" id="settings"><summary class="hbtn">Settings</summary><ul>
+<li><button class="link" data-act="engineers">Engineer</button></li><li><button class="link" data-act="semesters">Semester</button></li><li><button class="link" data-act="types">Schedule types</button></li><li><button class="link" data-act="phabSettings">Phabricator</button></li>
+</ul></details><button type="button" id="theme" class="hbtn" data-act="theme">Dark mode</button></header>
 <div id="notice" role="alert" hidden></div>
 <main id="app" tabindex="-1"><div class="blank" role="status"><h1>Loading data</h1><p>Reading the schedule from this computer</p></div></main>
 <dialog id="dlg" aria-labelledby="dlgT"></dialog>

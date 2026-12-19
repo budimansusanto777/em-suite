@@ -69,6 +69,7 @@ await settle();
 test('the menu holds links, and the page follows the address', async () => {
   const menu = page['#nav'];
   assert.match(menu.innerHTML, /<a href="#timeline" aria-current="page">Timeline<\/a>/);
+  assert.deepEqual([...menu.innerHTML.matchAll(/>([^<]+)<\/a>/g)].map((m) => m[1]), ['Timeline', 'Dashboard', 'OKR', '1 on 1', 'Follow Up', 'Report']);
   await visit('okr');
   assert.match(html(), /<h1>No OKRs yet<\/h1>/);
   assert.match(menu.innerHTML, /<a href="#okr" aria-current="page">/);

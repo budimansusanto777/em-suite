@@ -116,13 +116,11 @@ test('not rendered when not configured', () => {
   assert.equal(renderUnmapped(s, TODAY), '');
   const timeline = renderTimeline(s, VIEW, TODAY);
   assert.doesNotMatch(timeline, /id="unmapped"/);
-  assert.match(timeline, /data-act="phabSettings">Phabricator</, 'Manage always offers the setting, so it can be turned on');
 });
 
-test('the Timeline shows the section after Unscheduled OKRs and Manage has Phabricator', () => {
+test('the Timeline shows the section after Unscheduled OKRs', () => {
   const html = renderTimeline(configured(), VIEW, TODAY);
   assert.ok(html.indexOf('Unscheduled OKRs') < html.indexOf('id="unmapped"'));
-  assert.match(html, /<li><button class="link" data-act="phabSettings">Phabricator<\/button><\/li><\/ul><\/details>/);
 });
 
 test('pin popup lists only the allowed projects', () => {

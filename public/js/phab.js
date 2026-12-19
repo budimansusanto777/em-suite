@@ -189,7 +189,7 @@ function statusBox(state, view, result) {
 }
 
 /**
- * Manage, Phabricator: the on/off switch, where the address, token and certificate come from, and which closed
+ * Settings, Phabricator: the on/off switch, where the address, token and certificate come from, and which closed
  * statuses count as done. `view` comes from GET /api/phab/settings; it never holds the token itself.
  */
 export function settingsForm(state, view, result = null) {
