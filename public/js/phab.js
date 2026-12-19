@@ -1,6 +1,6 @@
 // Markup for the read-only Phabricator copy. Nothing here changes Phabricator.
 import { diffDays, todayLocal } from '../../shared/dates.js';
-import { defaultTurn, doneDate, onCallTurns, phabPrompt } from '../../shared/phab.js';
+import { covers, defaultTurn, doneDate, onCallTurns, phabPrompt, turnSemester } from '../../shared/phab.js';
 import { form, title } from './forms.js';
 import { byId, esc, fmt, itemLabel, manualStep, plural } from './ui.js';
 
@@ -108,8 +108,8 @@ function turnChoices(state, row, today) {
   const turns = onCallTurns(state, row.engineerId, today), picked = defaultTurn(turns, row.createdOn, today);
   return turns.map((turn) => {
     const { item, when, count } = turn, on = turn === picked;
-    const covers = item.start <= row.createdOn && row.createdOn <= item.currentEnd ? ` · covers ${fmt(row.createdOn)}, when ${esc(row.task)} was created` : '';
-    return `<label class="turn"><input type="radio" name="itemId" value="${item.id}"${on ? ' checked required' : ''}><span>${fmt(item.start)} to ${fmt(item.currentEnd)}<small>${when} · ${plural(count, 'task')}${covers}</small></span></label>`;
+    const created = covers(item, row.createdOn) ? ` · covers ${fmt(row.createdOn)}, when ${esc(row.task)} was created` : '';
+    return `<label class="turn"><input type="radio" name="itemId" value="${item.id}"${on ? ' checked required' : ''}><span>${fmt(item.start)} to ${fmt(item.currentEnd)}<small>${when} · ${plural(count, 'task')}${created}</small></span></label>`;
   }).join('');
 }
 
@@ -119,7 +119,7 @@ export function pinForm(state, task, kind, today = todayLocal()) {
   if (!row) return ''; // Another tab or a read moved it out of Not mapped.
   if (kind === 'oncall') {
     const name = esc(byId(state.engineers, row.engineerId)?.name);
-    const semester = state.semesters.some((s) => s.start <= today && today <= s.end) ? ' this semester' : '';
+    const semester = turnSemester(state, today) ? ' this semester' : '';
     return form('pin', task, `${title(`Add ${task} to On-call`)}
       <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)} · created ${fmt(row.createdOn)}</p></div>
       <fieldset class="turns"><legend>${name}'s on-call turns${semester}</legend>${turnChoices(state, row, today)}</fieldset>

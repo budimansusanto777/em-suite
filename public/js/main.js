@@ -576,6 +576,11 @@ document.addEventListener('change', (ev) => {
     render();
   }
   if (ev.target.name === 'kind') syncStatus(ev.target.form);
+  const tick = ev.target.dataset?.field === 'away' && ev.target.closest('.types')?.querySelector('[data-field="oncall"]');
+  if (tick) { // Only a work type can be on-call.
+    tick.closest('label').hidden = ev.target.value === '1';
+    if (ev.target.value === '1') tick.checked = false;
+  }
   if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'epic') {
     syncType();
     readEpic(ev.target);

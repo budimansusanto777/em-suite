@@ -116,13 +116,19 @@ const turnWhen = (item, today) => {
   return item.start > today ? 'Upcoming' : 'Running';
 };
 
+/** True when the turn runs on that day. */
+export const covers = (item, day) => item.start <= day && day <= item.currentEnd;
+
+/** The semester that contains today, which limits the on-call turns offered. Undefined when none does. */
+export const turnSemester = (state, today) => state.semesters.find((s) => s.start <= today && today <= s.end);
+
 /**
  * The engineer's on-call turns in the semester that contains today, or every turn when no semester does, sorted by start.
  * `count` is the number of Phabricator tasks already on the turn.
  */
 export function onCallTurns(state, engineerId, today) {
   const oncall = new Set(state.types.filter((t) => t.oncall).map((t) => t.id));
-  const semester = state.semesters.find((s) => s.start <= today && today <= s.end);
+  const semester = turnSemester(state, today);
   return state.items
     .filter((i) => oncall.has(i.typeId) && i.engineerId === engineerId && (!semester || (i.start <= semester.end && i.currentEnd >= semester.start)))
     .sort((a, b) => a.start.localeCompare(b.start) || a.id - b.id)
@@ -131,7 +137,7 @@ export function onCallTurns(state, engineerId, today) {
 
 /** The turn picked first: the one covering the day the task was created, else the one running today, else the nearest. Ties go to the earlier turn. */
 export function defaultTurn(turns, createdOn, today) {
-  const covers = (day) => turns.find(({ item }) => item.start <= day && day <= item.currentEnd);
+  const on = (day) => turns.find(({ item }) => covers(item, day));
   const away = ({ item }) => (today < item.start ? diffDays(today, item.start) : Math.max(0, diffDays(item.currentEnd, today)));
-  return covers(createdOn) ?? covers(today) ?? turns.reduce((best, t) => (!best || away(t) < away(best) ? t : best), undefined);
+  return on(createdOn) ?? on(today) ?? turns.reduce((best, t) => (!best || away(t) < away(best) ? t : best), undefined);
 }

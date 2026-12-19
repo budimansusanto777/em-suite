@@ -4,7 +4,7 @@ import { saveTypes } from '../server/catalog.js';
 import { openDb } from '../server/db.js';
 import { pinTask } from '../server/links.js';
 import { readState } from '../server/state.js';
-import { defaultTurn, onCallTurns } from '../shared/phab.js';
+import { covers, defaultTurn, onCallTurns, turnSemester } from '../shared/phab.js';
 import { rows } from '../public/js/forms.js';
 import { pinForm } from '../public/js/phab.js';
 import { renderUnmapped } from '../public/js/pages/unmapped.js';
@@ -37,12 +37,15 @@ test('default turn prefers the day the task was created', () => {
   assert.equal(defaultTurn(turns, '2026-12-01', '2026-12-21').item, DEC, 'nearest');
   assert.equal(defaultTurn(turns, '2026-10-01', '2026-10-28').item, OCT, 'a tie goes to the earlier turn');
   assert.equal(defaultTurn([], '2026-12-01', TODAY), undefined);
+  assert.deepEqual([covers(DEC, '2026-12-14'), covers(DEC, '2026-12-18'), covers(DEC, '2026-12-19')], [true, true, false]);
 });
 
 test('on-call turns of this semester only', () => {
   const s = withTurns();
   assert.deepEqual(onCallTurns(s, 1, TODAY).map(({ item, when, count }) => [item.id, when, count]), [[21, 'Past', 1], [22, 'Past', 0], [23, 'Running', 0]]);
   assert.deepEqual(onCallTurns(s, 2, TODAY), []);
+  assert.equal(turnSemester(s, TODAY).id, 1);
+  assert.equal(turnSemester(s, '2026-06-15'), undefined);
   assert.deepEqual(onCallTurns(s, 1, '2026-06-15').map((t) => [t.item.id, t.when]), [[21, 'Upcoming'], [22, 'Upcoming'], [23, 'Upcoming'], [24, 'Upcoming']], 'no semester holds today');
 });
 
@@ -58,6 +61,9 @@ test('the on-call tick saves on work types only', () => {
     { message: 'Only a work type can be on-call.', field: 'oncall', row: 4 });
   saveTypes(db, { list: list.map((t) => ({ ...t, oncall: false })) });
   assert.equal(types().at(-1).oncall, false);
+  saveTypes(db, { list: list.map((t) => ({ ...t, oncall: t.name === 'On-call' })) });
+  saveTypes(db, { list: list.map(({ oncall, ...t }) => (t.name === 'On-call' ? { ...t, away: true } : t)) });
+  assert.deepEqual(types().at(-1), { ...list.at(-1), away: true, oncall: false }, 'a ticked work type turned away without the key loses the tick');
   db.close();
 });
 
@@ -97,10 +103,11 @@ test('the popup checks the default turn', () => {
   assert.match(pinForm(s, 'T1101', 'project', TODAY), /Add to project<\/button>/, 'the project path stays');
 });
 
-test('the types form has the on-call tick only when configured', () => {
+test('the types form has the on-call tick on work types, only when configured', () => {
   const s = withTurns();
-  assert.match(rows.type(s, s.types[3]), /<label class="check"><input type="checkbox" data-field="oncall" checked>On-call<\/label>/);
-  assert.match(rows.type(s, null), /data-field="oncall">On-call/);
+  assert.match(rows.type(s, s.types[3]), /<label class="check"><input type="checkbox" data-field="oncall" aria-label="On-call On-call" checked>On-call<\/label>/);
+  assert.match(rows.type(s, null), /<label class="check"><input type="checkbox" data-field="oncall" aria-label="On-call new type">On-call/);
+  assert.match(rows.type(s, { ...s.types[2], oncall: true }), /<label class="check" hidden><input type="checkbox" data-field="oncall" aria-label="On-call Leave">/, 'hidden and not ticked on Unavailable');
   s.phab.configured = false;
   assert.doesNotMatch(rows.type(s, s.types[3]), /oncall/);
 });

@@ -200,6 +200,9 @@ const removeButton = (name, used) => `<button type="button" class="btn" data-act
 const addButton = (kind, text) => `<div><button type="button" class="btn" data-act="addRow" data-v="${kind}">${text}</button></div>`;
 const nameInput = (value, label) => `<input type="text" data-field="name" value="${esc(value)}" required aria-label="${label}" placeholder="${label}">`;
 
+/** Only a work type can be on-call, so an Unavailable row keeps the tick hidden until its kind is Work. */
+const oncallTick = (name, t) => `<label class="check"${t?.away ? ' hidden' : ''}><input type="checkbox" data-field="oncall" aria-label="On-call ${name}"${t?.oncall && !t.away ? ' checked' : ''}>On-call</label>`;
+
 /** Rows of the list forms. Without an entry they are blank, for adding a new one. */
 export const rows = {
   engineer(state, e, today) {
@@ -222,7 +225,7 @@ export const rows = {
     return `<div class="types" data-id="${t?.id ?? ''}">${nameInput(t?.name, 'Type name')}
       <input type="color" data-field="color" value="${esc(t?.color ?? '#8a4f7d')}" aria-label="Color of ${name}">
       <select data-field="away" aria-label="Kind of ${name}"${used ? ' disabled' : ''}>${opts([['0', 'Work'], ['1', 'Unavailable']], t?.away ? '1' : '0')}</select>
-      ${removeButton(name, used)}${configured(state) ? `<label class="check"><input type="checkbox" data-field="oncall"${t?.oncall ? ' checked' : ''}>On-call</label>` : ''}</div>`;
+      ${removeButton(name, used)}${configured(state) ? oncallTick(name, t) : ''}</div>`;
   },
 };
 
