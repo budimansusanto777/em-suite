@@ -12,7 +12,8 @@ const buttons = (text) => `${error}<div class="end"><button type="button" class=
 const form = (name, id, inner, submit) => `<form data-form="${name}" data-id="${id ?? ''}">${inner}${buttons(submit)}</form>`;
 
 const activeHistory = (item) => item.history.filter((h) => !h.cancelled);
-const lines = (item) => item?.steps.map((s) => s.text).join('\n') ?? '';
+/** Manual steps only: steps read from Phabricator must never be saved back as manual text. */
+const lines = (item) => item?.steps.filter((s) => !s.phab).map((s) => s.text).join('\n') ?? '';
 
 const okrField = (state, selected) => `<label class="f" id="okrF">OKR<select name="okrId" required>${opts(state.okrs
   .map((o) => [o.id, okrName(o) + (projectsOf(state, o).length ? '' : ' (not scheduled)')]), selected)}</select></label>`;
@@ -24,7 +25,7 @@ const engineerField = (state, selected) => `<label class="f">Engineer<select nam
 
 /** A checklist that comes from Phabricator is not typed here. */
 const bodyFields = (item) => `<div id="body" class="fields"><label class="f">Description (optional)<textarea name="description" rows="2">${esc(item?.description)}</textarea></label>
-  ${item?.phabChecklist ? '' : `<label class="f">Checklist (optional)<textarea name="steps" rows="3" placeholder="One step per line">${esc(lines(item))}</textarea></label>`}</div>`;
+  ${item?.phabChecklist ? '' : `<label class="f" id="stepsF">Checklist (optional)<textarea name="steps" rows="3" placeholder="One step per line">${esc(lines(item))}</textarea></label>`}</div>`;
 
 const configured = (state) => Boolean(state.phab?.configured);
 const epicField = (value) => `<label class="f" id="epicF">Epic<input name="epic" value="${esc(value)}" placeholder="T12345"></label>`;
@@ -92,12 +93,15 @@ export function itemDetail(state, item, today, now = Date.now()) {
   const ax = spanOf([item], today), board = `<div class="board one"><div class="row ruler">${ruler(ax)}</div><div class="row">${track(ax, staticBar(state, item, ax))}</div></div>`;
   const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
   const linked = configured(state) && item.phabChecklist;
+  // Without settings a linked item cannot change its task here (setPhabTask refuses it), so it gets no button.
+  const taskLine = linked ? '' : item.phabChecklist ? `<p class="muted">Phabricator ${esc(item.phabTask)}</p>`
+    : `<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. <button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button></p>`;
   const actions = item.doneOn
     ? button('finishItem', 'Change done date') + button('reopen', 'Reopen')
     : button('finishItem', 'Mark done') + (planned ? button('target', 'Change target', true) : '');
   return `${head}${okr ? `<p>Part of ${esc(okrName(okr))}</p><p>Priority: ${PRIORITIES[item.priority]}</p>` : ''}
     ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${board}
-    ${linked ? '' : `<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. ${`<button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button>`}</p>`}
+    ${taskLine}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     ${linked ? phabSection(state, item, now) : item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
     ${okr && item.doneOn ? resultSection(item) : ''}

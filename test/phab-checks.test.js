@@ -293,3 +293,29 @@ test('the refresh after a save does not reuse a read that started before it', as
   assert.equal(res.status, 200);
   assert.deepEqual(res.json().items[0].steps.map((s) => s.id), ['T1001', 'T1002']);
 });
+
+test('Edit stores a checked epic even when the checklist stays manual', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, steps: ['m1'] })).json().items[0];
+  const res = await send('updateItem', edit(item, { epic: 't2000', checklist: 'manual', steps: ['m1'] }));
+  assert.equal(res.status, 200);
+  const after = res.json().items[0];
+  assert.equal(after.phabTask, 'T2000');
+  assert.equal(after.phabChecklist, null);
+  assert.deepEqual(after.steps.map((s) => s.text), ['m1']);
+});
+
+test('Edit with a blank epic unlinks a manual checklist and is refused for an epic one', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, epic: 'T1000' })).json().items[0];
+  const refused = await send('updateItem', edit(item, { epic: '', checklist: 'epic' }));
+  assert.equal(refused.status, 400);
+  assert.deepEqual(refused.json(), { error: 'Write the epic number.', field: 'epic' });
+  assert.equal(db.prepare('SELECT phab_task FROM items WHERE id = ?').get(item.id).phab_task, 'T1000');
+  const unlinked = await send('updateItem', edit(item, { epic: '', checklist: 'manual' }));
+  assert.equal(unlinked.status, 200);
+  assert.equal(unlinked.json().items[0].phabTask, null);
+  assert.equal(unlinked.json().items[0].phabChecklist, null);
+});

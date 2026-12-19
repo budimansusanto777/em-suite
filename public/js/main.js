@@ -55,9 +55,14 @@ async function request(path, options) {
 }
 
 let queue = Promise.resolve();
+/** How many queued requests have finished, so a read outside the queue can tell whether it is out of date. */
+let finished = 0;
 /** Requests run one at a time, so an older answer never replaces a newer one. */
 function enqueue(path, options) {
-  queue = queue.then(() => request(path, options));
+  queue = queue.then(() => request(path, options)).then((result) => {
+    finished++;
+    return result;
+  });
   return queue;
 }
 
@@ -94,14 +99,18 @@ async function load() {
 /**
  * Reads Phabricator again and redraws. A read that fails still answers with the state, and the
  * failure shows from `state.phab.error`. Only a server that cannot be reached gives an error here.
+ * It runs outside the queue, so a slow Phabricator never holds up a change.
  */
 async function readPhab({ quiet = true } = {}) {
-  const shown = detailId;
-  const result = await enqueue('/api/phab/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  const shown = detailId, before = finished;
+  let result = await request('/api/phab/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
   if (result.error) {
     if (!quiet && !showDialogError(result.error)) showNotice(result.error);
     return;
   }
+  // A change saved meanwhile may be newer than this answer, so the state is read again in order.
+  if (finished !== before) result = await enqueue('/api/state');
+  if (result.error) return;
   state = result.state;
   render();
   redrawDetail(shown);
@@ -286,13 +295,14 @@ function syncType() {
   $('#okrF').hidden = form.elements.okrId.disabled = !type.builtin;
   $('#priorityF').hidden = form.elements.priority.disabled = !type.builtin;
   $('#push').hidden = form.elements.pushItemId.disabled = form.elements.pushDays.disabled = type.builtin;
-  const { epic } = form.elements, box = $('#epicPreview');
+  const { epic, steps } = form.elements, box = $('#epicPreview');
   if (epic) {
     $('#epicF').hidden = epic.disabled = !type.builtin;
     if (box && (epic.disabled || !epic.value.trim())) box.hidden = true;
+    // The checklist of a project with an epic comes from Phabricator. The description stays.
+    $('#stepsF').hidden = steps.disabled = Boolean(!epic.disabled && epic.value.trim());
   }
-  // The checklist of a project with an epic comes from Phabricator.
-  $('#body').hidden = type.away || Boolean(epic && !epic.disabled && epic.value.trim());
+  $('#body').hidden = type.away;
   $('#titleL').textContent = type.away ? 'Note (optional)' : type.builtin ? 'Project name' : 'Work name';
   form.elements.title.required = !type.away;
   const { start, end } = form.elements;
@@ -545,7 +555,10 @@ document.addEventListener('change', (ev) => {
     render();
   }
   if (ev.target.name === 'kind') syncStatus(ev.target.form);
-  if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'epic') readEpic(ev.target);
+  if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'epic') {
+    syncType();
+    readEpic(ev.target);
+  }
   if (ev.target.form?.dataset.form === 'item' && ev.target.name === 'engineerId') showEpic();
   const semester = ev.target.id === 'reportSemester' && byId(state.semesters, Number(ev.target.value));
   if (semester) {

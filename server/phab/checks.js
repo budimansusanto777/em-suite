@@ -55,8 +55,12 @@ async function saveEngineers(db, config, args) {
   return { ...args, list, phabChecked: true };
 }
 
-/** An `epic` arg becomes a checked T-number, or null. An epic already stored on the item is not read again. */
+/**
+ * An `epic` arg becomes a checked T-number, or null when blank. A missing `epic` stays missing, so the
+ * command keeps the stored task. An epic already stored on the item is not read again.
+ */
 async function epic(db, config, args) {
+  if (args.epic === undefined) return { ...args, phabChecked: true };
   if (blank(args.epic)) return { ...args, epic: null, phabChecked: true };
   const task = taskNumber(args.epic, 'epic');
   const item = Number.isInteger(args.id) ? db.prepare('SELECT phab_task FROM items WHERE id = ?').get(args.id) : undefined;

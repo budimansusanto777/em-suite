@@ -16,6 +16,7 @@ export const phabSteps = (item) => `<ul class="phab">${item.steps.map((s) => (s.
 
 function since(readAt, now) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(readAt)) / 60000));
+  if (minutes < 1) return 'just now';
   if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
   if (minutes < 24 * 60) return `${plural(Math.floor(minutes / 60), 'hour')} ago`;
   return `${plural(Math.floor(minutes / (24 * 60)), 'day')} ago`;

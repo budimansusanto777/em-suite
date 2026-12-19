@@ -110,7 +110,7 @@ input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointe
 .phab { margin-top: 8px; }
 .phab li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 13px; }
 .phab li:first-child { border-top: 0; }
-.tag { padding: 2px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: var(--open-bg); color: var(--ink); }
+.tag { padding: 4px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: var(--open-bg); color: var(--ink); }
 .tag.res { background: var(--res-bg); color: var(--res-ink); }
 .tag.prog { background: var(--prog-bg); color: var(--prog-ink); }
 

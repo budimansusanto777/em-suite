@@ -17,9 +17,15 @@ export function setChecklistSource(db, { id, source, epic, phabChecked }) {
     // Without Phabricator settings no check ran, so an item can only go back to its manual checklist.
     if (source !== 'manual' && phabChecked !== true) throw new InputError('Phabricator is not set up.', 'source');
     let task = item.phab_task;
+    // A checked epic is always stored. A blank one unlinks a manual checklist and is refused for an epic one.
+    // A missing epic (undefined) keeps the stored task.
+    if (phabChecked === true && epic) task = epic;
+    if (phabChecked === true && epic === null) {
+      if (source === 'epic') throw new InputError('Write the epic number.', 'epic');
+      if (source === 'manual') task = null;
+    }
     if (source === 'epic') {
       if (!type.builtin) throw new InputError('Only OKR projects can follow an epic.', 'checklist');
-      if (phabChecked === true && epic) task = epic;
       if (!task) throw new InputError('Enter the epic, such as T12345.', 'epic');
     }
     if (source === 'task') {

@@ -113,6 +113,8 @@ test('readNote picks the unit', () => {
   assert.equal(note(ago(3 * 60)), 'Read 3 hours ago');
   assert.equal(note(ago(2 * 24 * 60)), 'Read 2 days ago');
   assert.equal(note(ago(1)), 'Read 1 minute ago');
+  assert.equal(note(ago(0.5)), 'Read just now');
+  assert.equal(note(ago(0.5), 'Phabricator could not be reached.'), 'Phabricator could not be reached. Checklist as read just now');
   assert.equal(note(null), 'Not read yet');
   assert.equal(note(ago(2 * 24 * 60), 'Phabricator could not be reached.'), 'Phabricator could not be reached. Checklist as read 2 days ago');
 });
@@ -149,4 +151,24 @@ test('an epic project with no subtasks for its engineer says why', () => {
   assert.match(forms.itemDetail(s, find(s, 1), TODAY, NOW), /Engineer A has no Phabricator username, so the checklist stays empty/);
   s.engineers[0].phabUsername = 'engineer.a';
   assert.match(forms.itemDetail(s, find(s, 1), TODAY, NOW), /T1000 has no subtask assigned to engineer\.a yet/);
+});
+
+test('without settings a linked project names its task with no button', () => {
+  const s = withEpic(sampleState()), html = forms.itemDetail(s, find(s, 1), TODAY, NOW);
+  assert.match(html, /<p class="muted">Phabricator T1000<\/p>/);
+  assert.doesNotMatch(html, /data-act="phab"/);
+  assert.match(forms.itemDetail(s, find(s, 6), TODAY, NOW), /Change task number/, 'a plain link can still change');
+});
+
+test('the Edit checklist text leaves out Phabricator steps', () => {
+  const s = configured(), item = find(s, 2);
+  item.steps.push(phabStep('T1101', 'Double callbacks', 'open', 'Open'));
+  const html = forms.editItemForm(s, item);
+  assert.match(html, /<textarea name="steps"[^>]*>Find the cause\nFix the query<\/textarea>/);
+  assert.doesNotMatch(html, /Double callbacks/);
+});
+
+test('the manual checklist field has its own id, so it can be hidden alone', () => {
+  const html = forms.itemForm(configured(), { okrId: 1, start: TODAY, end: TODAY });
+  assert.match(html, /<label class="f" id="stepsF">Checklist \(optional\)<textarea name="steps"/);
 });
