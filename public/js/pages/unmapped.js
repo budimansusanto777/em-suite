@@ -27,7 +27,7 @@ export function renderUnmapped(state, today) {
   const empty = readAt && !count ? '<p class="box">Every open Phabricator task of your engineers is in a project</p>' : '';
   const shelf = hidden.length ? `<details><summary>Show ${plural(hidden.length, 'hidden task')}</summary><ul class="list">${hidden
     .map((row) => line(state, row, `hidden ${fmt(row.hiddenOn)}`, link('unhideTask', row, 'Unhide'))).join('')}</ul></details>` : '';
-  return `<section class="sec" id="unmapped"><h2 tabindex="-1">${plural(count, 'Phabricator task')} not mapped</h2>${status}${empty}
+  return `<section class="sec" id="unmapped"><h2 tabindex="-1">${readAt ? `${plural(count, 'Phabricator task')} not mapped` : 'Phabricator tasks not mapped'}</h2>${status}${empty}
     ${group(state, "Engineers' tasks outside linked epics", outside)}
     ${group(state, 'Linked epic subtasks with no assignee', noAssignee)}${shelf}</section>`;
 }

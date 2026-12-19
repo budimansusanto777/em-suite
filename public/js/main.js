@@ -510,7 +510,10 @@ const actions = {
   phabRefresh: () => readPhab({ quiet: false }),
   hideTask: async (v) => { if (await act('hideTask', { task: v })) keepUnmappedFocus(); },
   unhideTask: async (v) => { if (await act('unhideTask', { task: v })) keepUnmappedFocus(); },
-  pinOpen: (v) => open(pinForm(state, v, 'project')),
+  pinOpen: (v) => {
+    const html = pinForm(state, v, 'project');
+    if (html) open(html);
+  },
   phabSettings: () => open(settingsForm(state)),
   seeUnmapped: () => {
     toUnmapped = true;

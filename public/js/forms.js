@@ -9,7 +9,7 @@ import {
 export const title = (text) => `<h2 id="dlgT">${esc(text)}</h2>`;
 const error = '<p class="late" role="alert" data-error hidden></p>';
 const buttons = (text) => `${error}<div class="end"><button type="button" class="btn" data-act="close">Cancel</button><button class="btn main">${text}</button></div>`;
-export const form = (name, id, inner, submit) => `<form data-form="${name}" data-id="${id ?? ''}">${inner}${buttons(submit)}</form>`;
+export const form = (name, id, inner, submit) => `<form data-form="${name}" data-id="${esc(id)}">${inner}${buttons(submit)}</form>`;
 
 const activeHistory = (item) => item.history.filter((h) => !h.cancelled);
 /** Manual steps only: steps read from Phabricator must never be saved back as manual text. */

@@ -46,21 +46,37 @@ function copied(db, value) {
 }
 
 /**
- * Whether the item may hold the task by hand:
+ * True when a project already holds the task: it is an item's own task, or a leaf of an epic
+ * on which its owner's engineer has a project.
+ */
+function mapped(db, task) {
+  if (db.prepare('SELECT 1 FROM items WHERE phab_task = ?').get(`T${task.id}`)) return true;
+  return Boolean(task.owner_phid && db.prepare(`SELECT 1 FROM phab_subtasks s
+    JOIN items i ON i.phab_checklist = 'epic' AND i.phab_task = 'T' || s.epic_id
+    JOIN engineers e ON e.id = i.engineer_id AND e.phab_phid = ?
+    WHERE s.task_id = ? AND s.leaf = 1`).get(task.owner_phid, task.id));
+}
+
+/**
+ * Whether the item may hold the task by hand. A task that a project already holds never may. Otherwise the item is one of:
  * an on-call turn of the owner's engineer, done or not;
- * an open project on an epic whose tree holds the task;
+ * an open project on an epic whose tree holds the task as a leaf;
  * an open manual OKR project of the owner's engineer, for a task in no linked tree.
  */
 function canPin(db, task, item) {
+  if (mapped(db, task)) return false;
   const owner = task.owner_phid && db.prepare('SELECT id FROM engineers WHERE phab_phid = ?').get(task.owner_phid);
   const mine = Boolean(owner) && owner.id === item.engineer_id;
   if (mine && existing(db, 'types', item.type_id).oncall) return true;
   if (item.done_on) return false;
-  const inTree = (epic) => Boolean(db.prepare(`SELECT 1 FROM phab_subtasks s
+  const inTree = () => Boolean(db.prepare(`SELECT 1 FROM phab_subtasks s
     JOIN items i ON i.phab_checklist = 'epic' AND i.phab_task = 'T' || s.epic_id
-    WHERE s.task_id = ? AND (? IS NULL OR i.phab_task = ?)`).get(task.id, epic, epic));
-  if (item.phab_checklist === 'epic') return inTree(item.phab_task);
-  return mine && item.okr_id !== null && item.phab_checklist === null && !inTree(null);
+    WHERE s.task_id = ?`).get(task.id));
+  if (item.phab_checklist === 'epic') {
+    return Boolean(db.prepare('SELECT 1 FROM phab_subtasks WHERE epic_id = ? AND task_id = ? AND leaf = 1')
+      .get(Number(item.phab_task.slice(1)), task.id));
+  }
+  return mine && item.okr_id !== null && item.phab_checklist === null && !inTree();
 }
 
 /** Puts a task on an item's checklist. A task has one pin, so a new one replaces the old. */

@@ -105,7 +105,9 @@ export function rowMeta(state, row) {
 
 /** The popup that puts a Not mapped task on a project's checklist. */
 export function pinForm(state, task, kind) {
-  const row = unmappedRow(state, task), place = kind === 'turn' ? 'turn' : 'project';
+  const row = unmappedRow(state, task);
+  if (!row) return ''; // Another tab or a read moved it out of Not mapped.
+  const place = kind === 'turn' ? 'turn' : 'project';
   const choices = pinTargets(state, row).map((item, n) => {
     const done = item.steps.filter((s) => s.done).length;
     const steps = item.steps.length ? `${done} of ${item.steps.length}` : 'No checklist';

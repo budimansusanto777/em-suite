@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPhab, sampleState, TODAY } from './fixture.js';
+import * as forms from '../public/js/forms.js';
 import { pinForm, settingsForm } from '../public/js/phab.js';
 import { renderTimeline } from '../public/js/pages/timeline.js';
 import { renderUnmapped } from '../public/js/pages/unmapped.js';
@@ -96,6 +97,8 @@ test('nothing to map', () => {
 
 test('before the first read the section says it is reading', () => {
   const html = renderUnmapped(configured({ outside: [], noAssignee: [] }, { readAt: null }), TODAY);
+  assert.match(html, /<h2[^>]*>Phabricator tasks not mapped<\/h2>/);
+  assert.doesNotMatch(html, /0 Phabricator/);
   assert.match(html, /<p class="box">Reading open tasks from Phabricator…<\/p>/);
   assert.doesNotMatch(html, /Every open Phabricator task/);
 });
@@ -137,6 +140,11 @@ test('pin popup lists only the allowed projects', () => {
   assert.match(a, /value="3" checked required><span>Engineer A, OKR-4: Remove old alerts<small>No checklist · target 8 Jan<\/small>/);
   assert.match(a, /T1101 becomes a read-only step on that project's checklist/);
   assert.deepEqual(radios(pinForm(s, 'T1120', 'project')), [4]);
+  assert.equal(pinForm(s, 'T9999', 'project'), '', 'a row that left Not mapped opens nothing');
+});
+
+test('a form escapes its id', () => {
+  assert.match(forms.form('pin', 'T1"<', '', 'Add'), /^<form data-form="pin" data-id="T1&quot;&lt;">/);
 });
 
 test('settings list closed statuses with the done ones ticked', () => {

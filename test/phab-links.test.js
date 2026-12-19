@@ -99,9 +99,19 @@ test('pins follow the rules', () => {
   assert.throws(() => pinTask(db, { task: 'T1101', itemId: 1 }, TODAY), REFUSED, 'an epic project whose tree lacks the task');
   assert.throws(() => pinTask(db, { task: 'T1001', itemId: 2 }, TODAY), REFUSED, 'a manual project for a task in a linked tree');
   assert.throws(() => pinTask(db, { task: 'T1005', itemId: 2 }, TODAY), REFUSED, 'a manual project for a task with no owner');
+  db.exec(`INSERT INTO items (id, type_id, okr_id, title, engineer_id, start, planned_end, current_end, estimate, phab_task, phab_checklist)
+      VALUES (7, 1, 1, 'Epic Bob too', 2, '2026-12-01', '2026-12-20', '2026-12-20', 5, 'T1000', 'epic');
+    INSERT INTO phab_tasks (id, phid, title, status, status_name, open, owner_phid, created_on, modified_on) VALUES ${task(1003)};
+    INSERT INTO phab_subtasks (epic_id, task_id, depth, leaf) VALUES (1000, 1003, 1, 0);
+    UPDATE items SET phab_task = 'T1101' WHERE id = 3;`);
+  assert.throws(() => pinTask(db, { task: 'T1001', itemId: 7 }, TODAY), REFUSED, "another engineer's mapped leaf");
+  assert.throws(() => pinTask(db, { task: 'T1003', itemId: 1 }, TODAY), REFUSED, 'a container task');
+  assert.throws(() => pinTask(db, { task: 'T1001', itemId: 6 }, TODAY), REFUSED, 'an on-call pin of an already mapped leaf');
+  assert.throws(() => pinTask(db, { task: 'T1101', itemId: 6 }, TODAY), REFUSED, "an item's own task");
+  pinTask(db, { task: 'T1005', itemId: 7 }, TODAY);
   db.exec("UPDATE items SET done_on = '2026-12-14' WHERE id = 1");
   assert.throws(() => pinTask(db, { task: 'T1005', itemId: 1 }, TODAY), REFUSED, 'a done epic project');
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM phab_pins').get().n, 0);
+  assert.deepEqual(db.prepare('SELECT task_id, item_id FROM phab_pins').all().map((r) => [r.task_id, r.item_id]), [[1005, 7]]);
 });
 
 test("an on-call turn of the owner's engineer takes any of their tasks, done or not", () => {
@@ -109,9 +119,10 @@ test("an on-call turn of the owner's engineer takes any of their tasks, done or 
   assert.deepEqual(steps(6), ['T1101']);
   assert.throws(() => pinTask(db, { task: 'T1102', itemId: 6 }, TODAY), REFUSED, "another engineer's turn");
   assert.throws(() => pinTask(db, { task: 'T1005', itemId: 6 }, TODAY), REFUSED, 'a task with no owner');
-  db.exec("UPDATE items SET done_on = '2026-12-14' WHERE id = 6");
-  pinTask(db, { task: 'T1001', itemId: 6 }, TODAY);
-  assert.deepEqual(steps(6), ['T1001', 'T1101']);
+  db.exec(`UPDATE items SET done_on = '2026-12-14' WHERE id = 6;
+    INSERT INTO phab_tasks (id, phid, title, status, status_name, open, owner_phid, created_on, modified_on) VALUES ${task(1103, ANN)};`);
+  pinTask(db, { task: 'T1103', itemId: 6 }, TODAY);
+  assert.deepEqual(steps(6), ['T1101', 'T1103']);
 });
 
 test('a new pin replaces the old one', () => {
