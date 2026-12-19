@@ -1,4 +1,5 @@
-import { test } from 'node:test';
+import { test, mock } from 'node:test';
+import { EventEmitter } from 'node:events';
 import http from 'node:http';
 import assert from 'node:assert/strict';
 import { conduit, searchAll, ALLOWED, PhabError } from '../server/phab/conduit.js';
@@ -97,4 +98,41 @@ test('a page without a data array is not treated as empty', async () => {
   const config = { url: `http://127.0.0.1:${server.address().port}`, token: TOKEN };
   await assert.rejects(searchAll(config, 'maniphest.search', {}), { name: 'PhabError', message: 'Phabricator could not be reached.' });
   await closeServer(server);
+});
+
+test('a redirect, an HTTP error and a hang each say why', async () => {
+  const redirector = await listen((req, res) => { res.statusCode = 302; res.setHeader('location', '/login'); res.end(); });
+  const r = await conduit({ url: `http://127.0.0.1:${redirector.address().port}`, token: TOKEN }, 'user.search', {}).catch((e) => e);
+  assert.equal(r.reason, 'redirect');
+  const broken = await listen((req, res) => { res.statusCode = 500; res.end('no'); });
+  const b = await conduit({ url: `http://127.0.0.1:${broken.address().port}`, token: TOKEN }, 'user.search', {}).catch((e) => e);
+  assert.equal(b.reason, 'HTTP 500');
+  const fake = await startFakePhab(); fake.fail('hang');
+  const h = await conduit({ url: fake.url, token: TOKEN }, 'conduit.query', {}, { timeoutMs: 50 }).catch((e) => e);
+  assert.equal(h.reason, 'timeout');
+  await fake.close(); await closeServer(redirector); await closeServer(broken);
+});
+
+test('the client certificate and key go to the TLS connection, and nothing else changes', async () => {
+  const https = (await import('node:https')).default;
+  const seen = [];
+  const request = mock.method(https, 'request', (url, options) => {
+    seen.push({ url: String(url), options });
+    const req = new EventEmitter();
+    req.end = () => queueMicrotask(() => req.emit('error', Object.assign(new Error('stop'), { code: 'ECONNREFUSED' })));
+    return req;
+  });
+  try {
+    const cert = Buffer.from('FAKE CERT'), key = Buffer.from('FAKE KEY');
+    const error = await conduit({ url: 'https://p.example.com', token: TOKEN, cert, key }, 'user.search', {}).catch((e) => e);
+    assert.equal(error.message, 'Phabricator could not be reached.');
+    assert.equal(error.reason, 'ECONNREFUSED');
+    assert.equal(seen[0].url, 'https://p.example.com/api/user.search');
+    assert.equal(seen[0].options.cert, cert);
+    assert.equal(seen[0].options.key, key);
+    await conduit({ url: 'https://p.example.com', token: TOKEN }, 'user.search', {}).catch(() => {});
+    assert.ok(!('cert' in seen[1].options) && !('key' in seen[1].options));
+  } finally {
+    request.mock.restore();
+  }
 });

@@ -5,6 +5,7 @@ import { todayLocal } from '../shared/dates.js';
 import { createApp } from './app.js';
 import { backupDaily } from './backup.js';
 import { openDb } from './db.js';
+import { conduit } from './phab/conduit.js';
 import { phabConfig } from './phab/config.js';
 
 const PORT = 4817;
@@ -17,7 +18,7 @@ mkdirSync(dir, { recursive: true, mode: 0o700 });
 const db = openDb(join(dir, 'em-suite.db'));
 let phab = null;
 try {
-  phab = phabConfig(process.env);
+  phab = phabConfig(process.env, { home: homedir() });
 } catch (error) {
   console.error(error.message);
 }
@@ -31,7 +32,14 @@ server.on('error', (error) => {
 server.listen(PORT, '127.0.0.1', () => {
   backupDaily(db, join(dir, 'backups'), todayLocal());
   console.log(`EM-Suite is running at ${URL}\nPress Ctrl+C to stop.`);
-  if (phab) console.log(`Phabricator: ${phab.url}`);
+  if (phab) {
+    const extras = [phab.fromArcrc && 'settings from ~/.arcrc', phab.certPath && `client certificate ${phab.certPath}`].filter(Boolean);
+    console.log(`Phabricator: ${phab.url}${extras.length ? ` (${extras.join(', ')})` : ''}`);
+    conduit(phab, 'conduit.query', {}).then(
+      () => console.log('Phabricator: connected.'),
+      (error) => console.error(`Phabricator: ${error.message}${error.reason ? ` Reason: ${error.reason}.` : ''}${error.reason === 'redirect' ? ' This is usually a sign-in page. If arc needs a client certificate for this host, set https.user-cert in ~/.arcrc or PHABRICATOR_CERT.' : ''}`),
+    );
+  }
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {

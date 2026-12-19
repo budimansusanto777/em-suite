@@ -104,7 +104,11 @@ To turn it on, create a token in Phabricator under Settings, then Conduit API To
 PHABRICATOR_URL=https://your-phabricator PHABRICATOR_TOKEN=<token> npm start
 ```
 
-The app prints the address it connected to, never the token. If either value is missing, the feature stays off and the rest of the app works as before.
+If you already use `arc`, you can leave both values out: the app then reads the address and token from `~/.arcrc`. When `~/.arcrc` lists several hosts, `config.default` picks one, or set `PHABRICATOR_URL` to choose. Values in the environment always win over `~/.arcrc`.
+
+Some Phabricator servers sit behind a sign-in proxy that only lets a request through with a client certificate. `arc` builds that support this read `https.user-cert` and `https.user-key` from `~/.arcrc`, and the app uses the same two files for the same host. To name other files, set `PHABRICATOR_CERT` and, when the key is a separate file, `PHABRICATOR_KEY`.
+
+At start the app prints the address, where the settings came from and the certificate path, then whether Phabricator answered. It never prints the token or the key. If no address or token is found, the feature stays off and the rest of the app works as before.
 
 ## Data and backups
 
