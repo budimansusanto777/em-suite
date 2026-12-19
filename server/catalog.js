@@ -71,15 +71,18 @@ export function saveTypes(db, { list }) {
     list.forEach((t, row) => {
       const name = text(t.name, 'name', NAME, row);
       if (!/^#[0-9a-f]{6}$/i.test(t.color ?? '')) throw new InputError('Choose a valid color.', 'color', row);
-      if (!t.id) {
-        db.prepare('INSERT INTO types (name, color, away) VALUES (?, ?, ?)').run(name, t.color, flag(t.away));
+      const old = t.id ? existing(db, 'types', t.id) : null;
+      // The tick is on the form only when Phabricator is set up. Without it, a work type keeps its tick.
+      const oncall = flag(t.oncall ?? (!t.away && old?.oncall));
+      if (oncall && flag(t.away)) throw new InputError('Only a work type can be on-call.', 'oncall', row);
+      if (!old) {
+        db.prepare('INSERT INTO types (name, color, away, oncall) VALUES (?, ?, ?, ?)').run(name, t.color, flag(t.away), oncall);
         return;
       }
-      const old = existing(db, 'types', t.id);
       if (old.away !== flag(t.away) && (old.builtin || used.get(t.id))) {
         throw new InputError(`The kind of ${old.name} cannot change because it is in use.`, 'away', row);
       }
-      db.prepare('UPDATE types SET name = ?, color = ?, away = ? WHERE id = ?').run(name, t.color, flag(t.away), t.id);
+      db.prepare('UPDATE types SET name = ?, color = ?, away = ?, oncall = ? WHERE id = ?').run(name, t.color, flag(t.away), oncall, t.id);
     });
   });
 }

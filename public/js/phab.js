@@ -1,6 +1,6 @@
 // Markup for the read-only Phabricator copy. Nothing here changes Phabricator.
-import { diffDays } from '../../shared/dates.js';
-import { doneDate, phabPrompt } from '../../shared/phab.js';
+import { diffDays, todayLocal } from '../../shared/dates.js';
+import { defaultTurn, doneDate, onCallTurns, phabPrompt } from '../../shared/phab.js';
 import { form, title } from './forms.js';
 import { byId, esc, fmt, itemLabel, manualStep, plural } from './ui.js';
 
@@ -103,11 +103,28 @@ export function rowMeta(state, row) {
   return [row.epic && `Epic ${row.epic}`, who, row.statusName].filter(Boolean).map(esc).join(' · ');
 }
 
-/** The popup that puts a Not mapped task on a project's checklist. */
-export function pinForm(state, task, kind) {
+/** The radios of the owner's on-call turns, with the default turn checked. */
+function turnChoices(state, row, today) {
+  const turns = onCallTurns(state, row.engineerId, today), picked = defaultTurn(turns, row.createdOn, today);
+  return turns.map((turn) => {
+    const { item, when, count } = turn, on = turn === picked;
+    const covers = item.start <= row.createdOn && row.createdOn <= item.currentEnd ? ` · covers ${fmt(row.createdOn)}, when ${esc(row.task)} was created` : '';
+    return `<label class="turn"><input type="radio" name="itemId" value="${item.id}"${on ? ' checked required' : ''}><span>${fmt(item.start)} to ${fmt(item.currentEnd)}<small>${when} · ${plural(count, 'task')}${covers}</small></span></label>`;
+  }).join('');
+}
+
+/** The popup that puts a Not mapped task on a project's checklist, or with `oncall` on an on-call turn of its owner. */
+export function pinForm(state, task, kind, today = todayLocal()) {
   const row = unmappedRow(state, task);
   if (!row) return ''; // Another tab or a read moved it out of Not mapped.
-  const place = kind === 'turn' ? 'turn' : 'project';
+  if (kind === 'oncall') {
+    const name = esc(byId(state.engineers, row.engineerId)?.name);
+    const semester = state.semesters.some((s) => s.start <= today && today <= s.end) ? ' this semester' : '';
+    return form('pin', task, `${title(`Add ${task} to On-call`)}
+      <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)} · created ${fmt(row.createdOn)}</p></div>
+      <fieldset class="turns"><legend>${name}'s on-call turns${semester}</legend>${turnChoices(state, row, today)}</fieldset>
+      <p class="muted"><small>${esc(task)} becomes a read-only step on that turn's checklist. Phabricator is not changed.</small></p>`, 'Add to On-call');
+  }
   const choices = pinTargets(state, row).map((item, n) => {
     const done = item.steps.filter((s) => s.done).length;
     const steps = item.steps.length ? `${done} of ${item.steps.length}` : 'No checklist';
@@ -117,7 +134,7 @@ export function pinForm(state, task, kind) {
   return form('pin', task, `${title(`Add ${task} to a project`)}
     <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)}</p></div>
     <fieldset class="turns"><legend>${legend}</legend>${choices}</fieldset>
-    <p class="muted"><small>${esc(task)} becomes a read-only step on that ${place}'s checklist. Phabricator is not changed.</small></p>`, 'Add to project');
+    <p class="muted"><small>${esc(task)} becomes a read-only step on that project's checklist. Phabricator is not changed.</small></p>`, 'Add to project');
 }
 
 /** Manage, Phabricator: which closed statuses count as done. */

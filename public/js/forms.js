@@ -222,7 +222,7 @@ export const rows = {
     return `<div class="types" data-id="${t?.id ?? ''}">${nameInput(t?.name, 'Type name')}
       <input type="color" data-field="color" value="${esc(t?.color ?? '#8a4f7d')}" aria-label="Color of ${name}">
       <select data-field="away" aria-label="Kind of ${name}"${used ? ' disabled' : ''}>${opts([['0', 'Work'], ['1', 'Unavailable']], t?.away ? '1' : '0')}</select>
-      ${removeButton(name, used)}</div>`;
+      ${removeButton(name, used)}${configured(state) ? `<label class="check"><input type="checkbox" data-field="oncall"${t?.oncall ? ' checked' : ''}>On-call</label>` : ''}</div>`;
   },
 };
 

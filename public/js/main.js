@@ -352,7 +352,7 @@ dialog.addEventListener('cancel', (ev) => { // Escape
 const idOrNull = (value) => (value ? Number(value) : null);
 const lines = (text) => (text ?? '').split('\n');
 const readRows = (form, read) => [...form.querySelectorAll('.types')].map((row) => {
-  const value = Object.fromEntries([...row.querySelectorAll('[data-field]')].map((el) => [el.dataset.field, el.value]));
+  const value = Object.fromEntries([...row.querySelectorAll('[data-field]')].map((el) => [el.dataset.field, el.type === 'checkbox' ? el.checked : el.value]));
   return { id: idOrNull(row.dataset.id) ?? undefined, ...value, ...read?.(value) };
 });
 
@@ -383,7 +383,7 @@ const submits = {
   // A row has `phabUsername` only when Phabricator is set up. Empty clears it.
   engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active, phabUsername }) => ({ active: active !== '0', phabUsername })) }],
   semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
-  types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
+  types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away, oncall }) => ({ away: away === '1', oncall })) }],
   pin: (v, id, form) => ['pinTask', { task: form.dataset.id, itemId: Number(v.itemId) }],
   phabSettings: (v, id, form) => ['saveDoneStatuses', { list: [...form.querySelectorAll('[name=done]:checked')].map((box) => box.value) }],
 };
@@ -511,7 +511,8 @@ const actions = {
   hideTask: async (v) => { if (await act('hideTask', { task: v })) keepUnmappedFocus(); },
   unhideTask: async (v) => { if (await act('unhideTask', { task: v })) keepUnmappedFocus(); },
   pinOpen: (v) => {
-    const html = pinForm(state, v, 'project');
+    const [task, mode = 'project'] = v.split(':');
+    const html = pinForm(state, task, mode);
     if (html) open(html);
   },
   makeAdhoc: (v) => {
