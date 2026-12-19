@@ -8,22 +8,34 @@ const PROGRESS = /^in[ -]?progress$/i;
 /** The stored error of a Phabricator that lacks a method EM-Suite needs. Fixing it needs an upgrade, not a retry. */
 const TOO_OLD = 'This Phabricator is too old for EM-Suite.';
 
-function tag({ done, phab }) {
-  if (done) return `<span class="tag res">${esc(phab.statusName)}${phab.resolvedOn ? ` ${fmt(phab.resolvedOn)}` : ''}</span>`;
+/** True when Phabricator itself counts the step done, so the box cannot be unticked here. */
+const closedThere = ({ done, phab }) => done && !phab.tickedOn;
+
+function tag(step) {
+  const { phab } = step;
+  if (closedThere(step)) return `<span class="tag res">${esc(phab.statusName)}${phab.resolvedOn ? ` ${fmt(phab.resolvedOn)}` : ''}</span>`;
+  if (step.done) return `<span class="tag res">Ticked ${fmt(phab.tickedOn)}</span>`;
   const prog = PROGRESS.test(phab.status) || PROGRESS.test(phab.statusName);
   return `<span class="tag${prog ? ' prog' : ''}">${esc(phab.statusName)}</span>`;
 }
 
 const removeButton = (task) => `<button class="link" data-act="unpin" data-v="${esc(task)}" aria-label="Remove ${esc(task)} from this schedule">Remove</button>`;
 
+/** A tick here never changes Phabricator. A step Phabricator already counts done stays ticked. */
+const tickBox = (item, s) => {
+  const v = `${item.id}:${esc(s.phab.task)}`;
+  if (closedThere(s)) return `<input type="checkbox" data-act="tickPhab" data-v="${v}" checked disabled aria-label="${esc(s.phab.task)} is ${esc(s.phab.statusName)} in Phabricator">`;
+  return `<input type="checkbox" data-act="tickPhab" data-v="${v}"${s.done ? ' checked' : ''}>`;
+};
+
 /**
- * The checklist with Phabricator steps read only. Manual steps in the same list keep their checkbox.
- * With `removable`, a task added by hand gets a Remove button.
+ * The checklist with Phabricator steps. Each has a checkbox that only marks it done in EM-Suite.
+ * Manual steps in the same list keep their own checkbox. With `removable`, a task added by hand gets a Remove button.
  */
 export const phabSteps = (item, removable = false) => `<ul class="phab">${item.steps.map((s) => {
   if (!s.phab) return manualStep(s);
   const end = removable && s.phab.pinned ? `<span class="acts">${tag(s)}${removeButton(s.phab.task)}</span>` : tag(s);
-  return `<li><span><span class="tid">${esc(s.phab.task)}</span> ${esc(s.text)}</span>${end}</li>`;
+  return `<li><label class="check">${tickBox(item, s)}<span><span class="tid">${esc(s.phab.task)}</span> ${esc(s.text)}</span></label>${end}</li>`;
 }).join('')}</ul>`;
 
 function since(readAt, now) {
@@ -59,7 +71,7 @@ export function phabSection(state, item, now) {
     others.length && `Also on ${esc(item.phabTask)}: ${others.map((i) => `${esc(byId(state.engineers, i.engineerId).name)}, ${i.steps.filter((s) => s.done).length} of ${i.steps.length}`).join('; ')}`,
     loose && `${plural(loose, 'subtask')} with no engineer, <button class="link" data-act="seeUnmapped">see Not mapped</button>`,
   ].filter(Boolean).join('. ');
-  return `<h3>From Phabricator, ${esc(item.phabTask)}, ${done} of ${item.steps.length} Resolved</h3>
+  return `<h3>From Phabricator, ${esc(item.phabTask)}, ${done} of ${item.steps.length} done</h3>
     ${state.phab.error ? `<p class="box off">${note}</p>` : `<p class="muted"><small>${note}</small></p>`}
     ${item.steps.length ? phabSteps(item, state.phab.configured) : item.phabChecklist === 'epic' ? `<p class="box">${empty}</p>` : ''}
     ${also ? `<p class="muted"><small>${also}</small></p>` : ''}`;
@@ -83,7 +95,7 @@ export function promptBox(item, today, detail = false, p = phabPrompt(item, toda
   if (!p) return '';
   if (p.kind === 'quiet') return `<div class="box"><b>No update in Phabricator for ${plural(p.days, 'day')}.</b> Last on ${fmt(item.phabLast.on)}, ${esc(p.task)}</div>`;
   const button = detail ? ` <button class="btn" data-act="finishItem" data-v="${item.id}" data-done="${doneDate(p, item, today)}">Mark done</button>` : '';
-  return `<div class="box act">All ${p.count} subtasks are Resolved in Phabricator, the last on ${fmt(p.on)}. Mark it done?${button}</div>`;
+  return `<div class="box act">All ${p.count} Phabricator steps are done, the last on ${fmt(p.on)}. Mark it done?${button}</div>`;
 }
 
 /** Under the progress line: when Phabricator last saw work on the item. */

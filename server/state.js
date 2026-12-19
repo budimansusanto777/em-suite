@@ -35,6 +35,7 @@ export function readState(db, { configured = false } = {}) {
     subtasks: bool(all('SELECT epic_id AS epicId, task_id AS taskId, depth, leaf FROM phab_subtasks'), 'leaf'),
     pins: all('SELECT task_id AS taskId, item_id AS itemId FROM phab_pins'),
     hidden: all('SELECT task_id AS taskId, hidden_on AS hiddenOn FROM phab_hidden'),
+    ticks: all('SELECT item_id AS itemId, task_id AS taskId, ticked_on AS tickedOn FROM phab_ticks'),
     doneStatuses: JSON.parse(meta.done_statuses),
   });
 

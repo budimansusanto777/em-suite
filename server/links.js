@@ -94,6 +94,15 @@ export function unpinTask(db, { task }) {
   });
 }
 
+/** Ticks or unticks a Phabricator step on one project. Phabricator itself is never changed. A tick keeps its first date. */
+export function tickTask(db, { itemId, task, done }, today) {
+  tx(db, () => {
+    const row = copied(db, task), item = existing(db, 'items', itemId);
+    if (done) db.prepare('INSERT OR IGNORE INTO phab_ticks (item_id, task_id, ticked_on) VALUES (?, ?, ?)').run(item.id, row.id, today);
+    else db.prepare('DELETE FROM phab_ticks WHERE item_id = ? AND task_id = ?').run(item.id, row.id);
+  });
+}
+
 /** Hides a task from Not mapped. The owner is kept, so the task comes back when its assignee changes. */
 export function hideTask(db, { task }, today) {
   tx(db, () => {

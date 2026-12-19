@@ -31,7 +31,7 @@ test('an old database is copied first, then upgraded without changing its data',
   assert.equal(version(path), UPGRADES.length);
   const copies = readdirSync(join(dir, 'backups'));
   assert.equal(copies.length, 1);
-  assert.match(copies[0], /^before-version-5-\d{8}-\d{9}\.db$/);
+  assert.match(copies[0], new RegExp(`^before-version-${UPGRADES.length}-\\d{8}-\\d{9}\\.db$`));
   assert.equal(version(join(dir, 'backups', copies[0])), 1);
   openDb(path).close();
   assert.deepEqual(readdirSync(join(dir, 'backups')), copies);
@@ -99,10 +99,10 @@ function version4() {
     INSERT INTO items (type_id, okr_id, title, engineer_id, start, planned_end, current_end, estimate) VALUES (1, 1, 'P', 1, '2026-12-07', '2026-12-18', '2026-12-21', 10);`);
   db.close();
 }
-test('version 4 upgrades to 5 with a backup and no data change', () => {
+test('version 4 upgrades to the latest with a backup and no data change', () => {
   version4();
   const up = openDb(path), s = readState(up);
-  assert.equal(version(path), 5);
+  assert.equal(version(path), UPGRADES.length);
   assert.equal(s.items[0].title, 'P');
   assert.equal(s.items[0].phabChecklist, null);
   assert.equal(s.engineers[0].phabUsername, null);
@@ -110,6 +110,6 @@ test('version 4 upgrades to 5 with a backup and no data change', () => {
   assert.deepEqual(s.phab.doneStatuses, ['resolved']);
   assert.equal(s.phab.configured, false);
   assert.ok(!JSON.stringify(s).includes('phab_phid') && !JSON.stringify(s).includes('phabPhid'));
-  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith('before-version-5-')));
+  assert.ok(readdirSync(join(dir, 'backups')).some((f) => f.startsWith(`before-version-${UPGRADES.length}-`)));
   up.close();
 });

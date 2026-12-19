@@ -206,3 +206,30 @@ test('only a task added by hand is marked pinned', () => {
   assert.deepEqual(pinned(1), [['T1001', false], ['T1005', true]]);
   assert.deepEqual(pinned(2), [['T1101', false], ['T1102', true]]);
 });
+
+test('a tick marks an open step done for that project only', () => {
+  const w = world({ ticks: [{ itemId: 1, taskId: 1002, tickedOn: '2026-12-14' }] });
+  const { steps } = mapPhab(w);
+  assert.deepEqual(steps.get(1).map((s) => s.done), [true, true]);
+  assert.equal(steps.get(1)[1].phab.tickedOn, '2026-12-14');
+  assert.equal(steps.get(1)[0].phab.tickedOn, undefined);
+});
+
+test('a reassigned step arrives unticked, and the tick returns with the task', () => {
+  const w = world({ ticks: [{ itemId: 1, taskId: 1002, tickedOn: '2026-12-14' }] });
+  w.tasks.find((t) => t.id === 1002).ownerPhid = B;
+  w.items.push({ id: 2, engineerId: 2, phabTask: 'T1000', phabChecklist: 'epic', steps: [] });
+  let { steps } = mapPhab(w);
+  assert.deepEqual(ids(steps.get(1)), ['T1001']);
+  assert.deepEqual(steps.get(2).map((s) => [s.id, s.done]), [['T1002', false], ['T1004', false]]);
+  w.tasks.find((t) => t.id === 1002).ownerPhid = A;
+  ({ steps } = mapPhab(w));
+  assert.deepEqual(steps.get(1).map((s) => [s.id, s.done]), [['T1001', true], ['T1002', true]]);
+});
+
+test('a pinned step keeps its tick when the assignee changes', () => {
+  const w = world({ pins: [{ taskId: 1004, itemId: 1 }], ticks: [{ itemId: 1, taskId: 1004, tickedOn: '2026-12-13' }] });
+  w.tasks.find((t) => t.id === 1004).ownerPhid = null;
+  const { steps } = mapPhab(w);
+  assert.deepEqual(steps.get(1).find((s) => s.id === 'T1004').done, true);
+});

@@ -98,6 +98,8 @@ Workdays are Monday to Friday. Public holidays are not known to the app, so reco
 
 EM-Suite can read your engineers' tasks from Phabricator. It only reads. It never creates, edits or comments on anything there.
 
+A project linked to an epic gets a checklist of the subtasks assigned to its engineer. A step counts as done when it is Resolved in Phabricator, or when you tick it in EM-Suite because the ticket was not closed yet. A tick stays in EM-Suite and belongs to that project: if the task moves to another engineer, it arrives on their project unticked.
+
 To turn it on, create a token in Phabricator under Settings, then Conduit API Tokens. Then start the app with both values:
 
 ```bash

@@ -45,7 +45,7 @@ test('no prompt for done or held work', () => {
 
 test('prompt boxes and the last line', () => {
   const item = withSteps(sampleState(), [step('T1001', 'resolved', '2026-12-08'), step('T1002', 'resolved', '2026-12-10')], { on: '2026-12-10', task: 'T1002' });
-  assert.match(promptBox(item, TODAY), /^<div class="box act">All 2 subtasks are Resolved in Phabricator, the last on 10 Dec\. Mark it done\?<\/div>$/);
+  assert.match(promptBox(item, TODAY), /^<div class="box act">All 2 Phabricator steps are done, the last on 10 Dec\. Mark it done\?<\/div>$/);
   assert.match(promptBox(item, TODAY, true), /data-act="finishItem"[^>]*data-done="2026-12-10">Mark done/);
   const quiet = withSteps(sampleState(), [step('T1004', 'open')], { on: '2026-12-04', task: 'T1004' });
   assert.equal(promptBox(quiet, TODAY), '<div class="box"><b>No update in Phabricator for 11 days.</b> Last on 4 Dec, T1004</div>');
@@ -61,7 +61,7 @@ test('the 1 on 1 shows the list, last update and prompt', () => {
   const html = renderMeet(s, view(), TODAY);
   assert.match(html, /Last update in Phabricator/);
   assert.match(html, /class="phab"/);
-  assert.match(html, /All 2 subtasks are Resolved/);
+  assert.match(html, /All 2 Phabricator steps are done/);
   assert.match(html, /data-act="finishItem"[^>]*data-done="2026-12-10"/);
   s.phab.configured = false;
   assert.doesNotMatch(renderMeet(s, view(), TODAY), /Last update in Phabricator|All 2 subtasks/);
@@ -99,4 +99,11 @@ test('resolved wins over quiet, and the quiet box shows in the 1 on 1', () => {
   s.phab = { ...emptyPhab(), configured: true };
   withSteps(s, [step('T1004', 'open')], { on: '2026-12-04', task: 'T1004' });
   assert.match(renderMeet(s, view(), TODAY), /<div class="box"><b>No update in Phabricator for 11 days\./);
+});
+
+test('ticked steps count as done, and their tick date can be the last', () => {
+  const ticked = { ...step('T1002', 'open'), done: true };
+  ticked.phab.tickedOn = '2026-12-12';
+  const item = withSteps(sampleState(), [step('T1001', 'resolved', '2026-12-08'), ticked], { on: '2026-12-10', task: 'T1002' });
+  assert.deepEqual(phabPrompt(item, TODAY), { kind: 'resolved', on: '2026-12-12', count: 2 });
 });

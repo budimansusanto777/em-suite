@@ -89,7 +89,7 @@ export const manualStep = (s) => `
   <li><label class="check"><input type="checkbox" data-act="check" data-v="${s.id}"${s.done ? ' checked' : ''}><span>${esc(s.text)}</span></label></li>`;
 
 /**
- * Steps read from Phabricator have no checkbox, so a list with any of them is drawn by `phabSteps`.
+ * A list with any Phabricator step is drawn by `phabSteps`, which adds each step's status.
  * `removable` gives tasks added by hand a Remove button.
  */
 export function stepList(item, removable = false) {

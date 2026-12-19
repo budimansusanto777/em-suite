@@ -1,7 +1,7 @@
 import test, { afterEach, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import * as links from '../server/links.js';
-import { hideTask, pinTask, saveDoneStatuses, unhideTask, unpinTask } from '../server/links.js';
+import { hideTask, pinTask, saveDoneStatuses, tickTask, unhideTask, unpinTask } from '../server/links.js';
 import { openDb } from '../server/db.js';
 import { deleteItem } from '../server/schedule.js';
 import { readState } from '../server/state.js';
@@ -48,7 +48,7 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 test('links exports only commands', () => {
-  assert.deepEqual(Object.keys(links).sort(), ['hideTask', 'pinTask', 'saveDoneStatuses', 'setChecklistSource', 'unhideTask', 'unpinTask']);
+  assert.deepEqual(Object.keys(links).sort(), ['hideTask', 'pinTask', 'saveDoneStatuses', 'setChecklistSource', 'tickTask', 'unhideTask', 'unpinTask']);
 });
 
 test('hide and unhide move a task between groups', () => {
@@ -158,4 +158,20 @@ test('done statuses need one closed status', () => {
   assert.deepEqual(readState(db).phab.doneStatuses, ['resolved', 'done']);
   const step = readState(db).items.find((i) => i.id === 1).steps.find((s) => s.id === 'T1001');
   assert.equal(step.done, true);
+});
+
+test('a tick is kept per project, keeps its first date, and goes with its project', () => {
+  const step = () => readState(db).items.find((i) => i.id === 1).steps.find((x) => x.id === 'T1001');
+  assert.equal(step().done, false);
+  tickTask(db, { itemId: 1, task: 'T1001', done: true }, TODAY);
+  assert.deepEqual([step().done, step().phab.tickedOn], [true, TODAY]);
+  tickTask(db, { itemId: 1, task: 't1001', done: true }, '2026-12-16');
+  assert.equal(step().phab.tickedOn, TODAY);
+  tickTask(db, { itemId: 1, task: 'T1001', done: false }, TODAY);
+  assert.equal(step().done, false);
+  assert.throws(() => tickTask(db, { itemId: 1, task: 'T9999', done: true }, TODAY), { message: 'Phabricator has no task T9999' });
+  assert.throws(() => tickTask(db, { itemId: 99, task: 'T1001', done: true }, TODAY));
+  tickTask(db, { itemId: 1, task: 'T1001', done: true }, TODAY);
+  deleteItem(db, { id: 1 });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM phab_ticks').get().n, 0);
 });

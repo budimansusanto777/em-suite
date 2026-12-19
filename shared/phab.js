@@ -10,12 +10,13 @@ const num = (task) => (typeof task === 'string' && /^T\d+$/.test(task) ? Number(
  * Turns the Phabricator copy into checklist steps, the last update per item and the Not mapped groups.
  * Pure: no database, no network.
  */
-export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneStatuses = ['resolved'] }) {
+export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, ticks = [], doneStatuses = ['resolved'] }) {
   const taskById = new Map(tasks.map((t) => [t.id, t]));
   const engineerByPhid = new Map(engineers.filter((e) => e.phid).map((e) => [e.phid, e.id]));
   const done = new Set(doneStatuses);
   const pinned = new Set(pins.map((p) => p.taskId));
   const hiddenIds = new Set(hidden.map((h) => h.taskId));
+  const tickOn = new Map(ticks.map((t) => [`${t.itemId}:${t.taskId}`, t.tickedOn]));
 
   const epicItems = items.filter((i) => i.phabChecklist === 'epic' && num(i.phabTask) !== null);
   const linkedEpics = [...new Set(epicItems.map((i) => num(i.phabTask)))].sort((a, b) => a - b);
@@ -33,12 +34,15 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   const ownTasks = new Set(items.filter((i) => i.phabChecklist === 'task').map((i) => num(i.phabTask)).filter((n) => n !== null));
 
   // `pinned` marks a task added to the item by hand, which can be taken off again.
-  const toStep = (task, pinned) => ({
-    id: `T${task.id}`, text: task.title, done: done.has(task.status),
+  // A step is done when Phabricator says so or the lead ticked it on this item.
+  const toStep = (task, pinned, tickedOn) => ({
+    id: `T${task.id}`, text: task.title, done: done.has(task.status) || Boolean(tickedOn),
     phab: {
       task: `T${task.id}`, status: task.status, statusName: task.statusName,
       resolvedOn: done.has(task.status) && task.closedOn ? day(task.closedOn) : null, modifiedOn: day(task.modifiedOn),
       ...(pinned ? { pinned: true } : {}),
+      // Once Phabricator counts it done, that wins: the step shows its close, not the tick.
+      ...(tickedOn && !done.has(task.status) ? { tickedOn } : {}),
     },
   });
   const counts = (task) => task && (task.open || done.has(task.status));
@@ -56,7 +60,7 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
     }
     const mine = pins.filter((p) => p.itemId === item.id).map((p) => p.taskId).sort((a, b) => a - b);
     if (!item.phabChecklist && !mine.length) continue;
-    const mapped = [...new Set([...taskIds, ...mine])].map((id) => taskById.get(id)).filter(counts).map((t) => toStep(t, !taskIds.includes(t.id)));
+    const mapped = [...new Set([...taskIds, ...mine])].map((id) => taskById.get(id)).filter(counts).map((t) => toStep(t, !taskIds.includes(t.id), tickOn.get(`${item.id}:${t.id}`)));
     steps.set(item.id, [...(item.phabChecklist ? [] : item.steps ?? []), ...mapped]);
     let latest = null;
     for (const s of mapped) {
@@ -93,13 +97,13 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
 }
 
 /**
- * What the 1 on 1 and the project detail should raise: all linked work Resolved, or no update for a week.
- * `resolved` wins over `quiet`. A done step without a close date falls back to the last update, then today.
+ * What the 1 on 1 and the project detail should raise: all linked work done, or no update for a week.
+ * `resolved` wins over `quiet`. A step's date is its close date, else its tick date; with none, the last update, then today.
  */
 export function phabPrompt(item, today) {
   const linked = item.steps.filter((s) => s.phab);
   if (!item.doneOn && linked.length && item.steps.every((s) => s.done)) {
-    const dates = linked.map((s) => s.phab.resolvedOn).filter(Boolean).sort();
+    const dates = linked.map((s) => s.phab.resolvedOn ?? s.phab.tickedOn).filter(Boolean).sort();
     return { kind: 'resolved', on: dates.at(-1) ?? item.phabLast?.on ?? today, count: linked.length };
   }
   if (item.phabLast && statusOf(item, today) === 'Ongoing') {

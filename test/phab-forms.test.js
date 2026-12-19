@@ -62,13 +62,12 @@ test('the project form has an Epic field when configured', () => {
   assert.equal(input(forms.itemForm(s, { start: TODAY, end: TODAY }), 'epic'), '', 'no OKR type, so no epic');
 });
 
-test('an epic project\'s detail lists Phabricator steps read only', () => {
+test('an epic project\'s detail lists Phabricator steps with their status', () => {
   const s = withEpic(configured()), html = forms.itemDetail(s, find(s, 1), TODAY, NOW);
-  assert.match(html, /From Phabricator, T1000, 1 of 2 Resolved/);
+  assert.match(html, /From Phabricator, T1000, 1 of 2 done/);
   assert.match(html, /Read 10 minutes ago · <button class="link" data-act="phabRefresh">Read again<\/button>/);
-  assert.match(checklist(html), /<span class="tid">T1001<\/span> VA table schema<\/span><span class="tag res">Resolved 4 Dec<\/span>/);
+  assert.match(checklist(html), /<span class="tid">T1001<\/span> VA table schema<\/span><\/label><span class="tag res">Resolved 4 Dec<\/span>/);
   assert.match(checklist(html), /<span class="tag prog">In Progress<\/span>/);
-  assert.doesNotMatch(checklist(html), /type="checkbox"/);
   assert.doesNotMatch(html, /Change task number/);
   assert.match(html, /Also on T1000: Engineer C, 0 of 1/);
   assert.doesNotMatch(html, /see Not mapped/);
@@ -123,13 +122,14 @@ test('readAgain is a link button', () => {
   assert.equal(readAgain(), '<button class="link" data-act="phabRefresh">Read again</button>');
 });
 
-test('a mixed list keeps checkboxes for manual steps only', () => {
+test('a mixed list gives manual and Phabricator steps their own checkboxes', () => {
   const s = sampleState(), item = find(s, 2);
   item.steps.push(phabStep('T1101', 'Double callbacks', 'open', 'Open'));
   const html = stepList(item);
   assert.equal(html, phabSteps(item));
-  assert.equal(html.match(/type="checkbox"/g).length, 2);
-  assert.match(html, /<span class="tid">T1101<\/span> Double callbacks<\/span><span class="tag">Open<\/span>/);
+  assert.equal(html.match(/data-act="check"/g).length, 2);
+  assert.equal(html.match(/data-act="tickPhab"/g).length, 1);
+  assert.match(html, /<span class="tid">T1101<\/span> Double callbacks<\/span><\/label><span class="tag">Open<\/span>/);
   assert.doesNotMatch(html, /data-v="T1101"/);
   assert.match(stepList(find(s, 1)), /<ul class="steps">/, 'manual lists stay as they are');
 });
@@ -200,4 +200,17 @@ test('without settings a task added by hand has no Remove', () => {
   manual.steps.push({ ...phabStep('T1101', 'Double callbacks', 'open', 'Open'), phab: { ...phabStep('T1101', '', 'open', 'Open').phab, pinned: true } });
   assert.doesNotMatch(forms.itemDetail(s, manual, TODAY, NOW), /data-act="unpin"/);
   assert.doesNotMatch(stepList(manual), /data-act="unpin"/, 'lists outside the detail stay read only');
+});
+
+test('Phabricator steps have a checkbox: locked when Resolved there, free otherwise', () => {
+  const s = withEpic(configured());
+  const item = find(s, 1);
+  item.steps.push({ ...phabStep('T1006', 'Ticked by hand', 'open', 'Open'), done: true });
+  item.steps.at(-1).phab.tickedOn = '2026-12-14';
+  const list = checklist(forms.itemDetail(s, item, TODAY, NOW));
+  assert.match(list, /<input type="checkbox" data-act="tickPhab" data-v="1:T1001" checked disabled aria-label="T1001 is Resolved in Phabricator">/);
+  assert.match(list, /<input type="checkbox" data-act="tickPhab" data-v="1:T1004">/);
+  assert.match(list, /<input type="checkbox" data-act="tickPhab" data-v="1:T1006" checked>/);
+  assert.match(list, /<span class="tag res">Ticked 14 Dec<\/span>/);
+  assert.match(list, /<span class="tag res">Resolved 4 Dec<\/span>/);
 });

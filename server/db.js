@@ -118,8 +118,17 @@ INSERT INTO phab_meta (id) VALUES (1);
 PRAGMA user_version = 5;
 `;
 
+/** Phabricator steps the lead ticked by hand. A tick belongs to one project, so a reassigned task arrives unticked. */
+const TICKS = `
+CREATE TABLE phab_ticks (
+  item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE, task_id INTEGER NOT NULL, ticked_on TEXT NOT NULL,
+  PRIMARY KEY (item_id, task_id)
+);
+PRAGMA user_version = 6;
+`;
+
 /** One script per version, oldest first. */
-export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS, PHAB];
+export const UPGRADES = [SCHEMA, HOLDS, PRIORITY, FOLLOW_UPS, PHAB, TICKS];
 
 /** Keeps a copy from right before an upgrade. Each has its own name, so none replaces another. */
 function copyBefore(db, path, version) {

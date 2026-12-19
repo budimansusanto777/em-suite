@@ -535,6 +535,11 @@ const actions = {
       showUnmapped();
     }
   },
+  tickPhab: async (v, box) => {
+    const shown = detailId, at = v.indexOf(':');
+    if (!await act('tickTask', { itemId: Number(v.slice(0, at)), task: v.slice(at + 1), done: box.checked })) { box.checked = !box.checked; return; }
+    redrawDetail(shown);
+  },
   check: async (v, box) => {
     const shown = detailId;
     if (!await act('toggleStep', { id: Number(v), done: box.checked })) { box.checked = !box.checked; return; }
