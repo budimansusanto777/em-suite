@@ -385,7 +385,6 @@ const submits = {
   semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
   types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away, oncall }) => ({ away: away === '1', oncall })) }],
   pin: (v, id, form) => ['pinTask', { task: form.dataset.id, itemId: Number(v.itemId) }],
-  phabSettings: (v, id, form) => ['saveDoneStatuses', { list: [...form.querySelectorAll('[name=done]:checked')].map((box) => box.value) }],
 };
 
 /** Keeps the old results in sight while the range is not valid. */
@@ -406,12 +405,36 @@ function showReport({ from, to, engineerId }) {
   $('#reportSemester').value = fresh.querySelector('#reportSemester').value;
 }
 
+/**
+ * Saves Manage, Phabricator. The server checks the connection, so the dialog stays open when Phabricator does not answer.
+ * The token field is sent only when something was typed in it.
+ */
+async function savePhabSettings(form, button) {
+  const field = (name) => (form.elements[name]?.disabled ? '' : form.elements[name]?.value ?? '');
+  const body = { enabled: form.elements.enabled.checked, url: field('url'), token: field('token'), cert: field('cert'), key: field('key') };
+  button.disabled = true;
+  const answer = await enqueue('/api/phab/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (answer.error) {
+    button.disabled = false;
+    return showFieldError(form, answer);
+  }
+  const { result, settings, state: next } = answer.state;
+  state = next;
+  const done = form.querySelectorAll('[name=done]');
+  if (done.length) await send('saveDoneStatuses', { list: [...done].filter((box) => box.checked).map((box) => box.value) }, { redraw: false });
+  render();
+  if (result.connected === false) return open(settingsForm(state, settings, result));
+  closeDialog();
+  if (result.connected) readPhab({ quiet: false });
+}
+
 document.addEventListener('submit', async (ev) => {
   ev.preventDefault();
   const form = ev.target, button = form.querySelector('button:not([type=button])');
   const values = Object.fromEntries(new FormData(form));
   if (form.dataset.form === 'range') return showReport(values);
   if (button.disabled) return;
+  if (form.dataset.form === 'phabSettings') return savePhabSettings(form, button);
   const [name, args] = submits[form.dataset.form](values, idOrNull(form.dataset.id), form);
   button.disabled = true;
   const result = await send(name, args, { inMeeting: page === 'meet', redraw: false });
@@ -526,7 +549,11 @@ const actions = {
     const row = unmappedRow(state, v);
     if (row) openItemForm({ fromTask: v, title: row.title, engineerId: row.engineerId, start: row.createdOn, end: '', status: row.statusName });
   },
-  phabSettings: () => open(settingsForm(state)),
+  phabSettings: async () => {
+    const result = await request('/api/phab/settings');
+    if (result.error) return showNotice(result.error);
+    open(settingsForm(state, result.state));
+  },
   seeUnmapped: () => {
     toUnmapped = true;
     if (page !== 'timeline') location.hash = 'timeline'; // showPage closes the dialog, then scrolls.
@@ -588,6 +615,7 @@ document.addEventListener('change', (ev) => {
     render();
   }
   if (ev.target.name === 'kind') syncStatus(ev.target.form);
+  if (ev.target.name === 'enabled' && ev.target.form?.dataset.form === 'phabSettings') $('#phabFields').hidden = !ev.target.checked;
   const tick = ev.target.dataset?.field === 'away' && ev.target.closest('.types')?.querySelector('[data-field="oncall"]');
   if (tick) { // Only a work type can be on-call.
     tick.closest('label').hidden = ev.target.value === '1';

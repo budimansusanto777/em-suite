@@ -102,8 +102,8 @@ export function itemDetail(state, item, today, now = Date.now()) {
   const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
   const linked = configured(state) && item.phabChecklist;
   const shows = configured(state) && item.steps.some((s) => s.phab);
-  // Without settings a linked item cannot change its task here (setPhabTask refuses it), so it gets no button.
-  const taskLine = linked ? '' : item.phabChecklist ? `<p class="muted">Phabricator ${esc(item.phabTask)}</p>`
+  // With Phabricator off nothing about it shows. A linked item cannot change its task here (setPhabTask refuses it), so it gets no button.
+  const taskLine = linked || !configured(state) ? '' : item.phabChecklist ? `<p class="muted">Phabricator ${esc(item.phabTask)}</p>`
     : `<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. <button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button></p>`;
   const actions = item.doneOn
     ? button('finishItem', 'Change done date') + button('reopen', 'Reopen')

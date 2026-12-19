@@ -106,12 +106,19 @@ async function staticFile(url) {
   }
 }
 
-export function createApp(db, { now = () => new Date(), phab = null } = {}) {
+/**
+ * `phab` is a fixed config, for tests. `phabSettings` (see phab/settings.js) holds one the person can change in the app.
+ */
+export function createApp(db, { now = () => new Date(), phab: fixed = null, phabSettings = null } = {}) {
+  const current = () => (phabSettings ? phabSettings.config : fixed);
+  const state = () => readState(db, { configured: Boolean(current()), phabOff: !current() });
+
   async function handle(req) {
+    const phab = current();
     const hosts = ['localhost', '127.0.0.1'].map((name) => `${name}:${req.socket.localPort}`);
     if (!hosts.includes(req.headers.host)) throw new HttpError(403, 'This address is not allowed.');
     const route = `${req.method} ${req.url}`;
-    if (route === 'GET /api/state') return { json: readState(db, { configured: Boolean(phab) }) };
+    if (route === 'GET /api/state') return { json: state() };
     if (route === 'POST /api/command') {
       checkWrite(req, hosts);
       const body = await readBody(req);
@@ -122,7 +129,21 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
         // The command is saved. A refresh that cannot save its copy must not turn that into an error.
         await refreshAfterSave(db, phab, today).catch(() => console.error('The Phabricator copy could not be saved after a command.'));
       }
-      return { json: readState(db, { configured: Boolean(phab) }) };
+      return { json: state() };
+    }
+    if (route === 'GET /api/phab/settings') {
+      // It names local file paths, so another page must not read it. A same-origin GET carries no Origin.
+      checkOrigin(req, hosts, false);
+      if (!phabSettings) throw new HttpError(400, 'Phabricator settings cannot be changed in this copy of the app.');
+      return { json: phabSettings.view() };
+    }
+    if (route === 'POST /api/phab/settings') {
+      checkWrite(req, hosts);
+      const body = await readBody(req);
+      if (!phabSettings) throw new HttpError(400, 'Phabricator settings cannot be changed in this copy of the app.');
+      if (!body || typeof body !== 'object' || Array.isArray(body)) throw new HttpError(400, 'The request could not be read.');
+      const result = await phabSettings.save(body);
+      return { json: { result, settings: phabSettings.view(), state: state() } };
     }
     if (req.method === 'GET' && req.url.startsWith('/api/phab/task?')) {
       // This read reaches Phabricator, so another page must not start it.
@@ -140,7 +161,7 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
       await readBody(req);
       if (!phab) throw new HttpError(400, 'Phabricator is not set up.');
       await refresh(db, phab, todayLocal(now()));
-      return { json: readState(db, { configured: true }) };
+      return { json: state() };
     }
     if (req.method === 'GET') return staticFile(req.url);
     throw new HttpError(404, 'Not found.');

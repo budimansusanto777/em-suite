@@ -8,8 +8,11 @@ function groupBy(rows, key) {
   return (id) => groups.get(id) ?? [];
 }
 
-/** Everything the browser needs, in the shape described in the plan. */
-export function readState(db, { configured = false } = {}) {
+/**
+ * Everything the browser needs, in the shape described in the plan.
+ * With `phabOff` the Phabricator copy is left out: checklists from Phabricator are empty and nothing is listed as not mapped.
+ */
+export function readState(db, { configured = false, phabOff = false } = {}) {
   const all = (sql) => db.prepare(sql).all().map((row) => ({ ...row }));
   const bool = (rows, ...keys) => rows.map((row) => ({ ...row, ...Object.fromEntries(keys.map((k) => [k, Boolean(row[k])])) }));
 
@@ -44,17 +47,16 @@ export function readState(db, { configured = false } = {}) {
     semesters: all('SELECT id, name, start, end FROM semesters ORDER BY start'),
     types: bool(all('SELECT id, name, color, away, builtin, oncall FROM types ORDER BY id'), 'away', 'builtin', 'oncall'),
     okrs: all('SELECT id, code, name, semester_id AS semesterId FROM okrs').sort((a, b) => byNumber.compare(a.code, b.code)),
-    items: items.map((i) => ({
-      ...i, phabLast: mapped.last.get(i.id) ?? null,
-      steps: mapped.steps.get(i.id) ?? i.steps,
-    })),
+    items: items.map((i) => (phabOff
+      ? { ...i, steps: i.phabChecklist ? [] : i.steps }
+      : { ...i, phabLast: mapped.last.get(i.id) ?? null, steps: mapped.steps.get(i.id) ?? i.steps })),
     meetings: bool(all('SELECT id, engineer_id AS engineerId, date, note, closed FROM meetings ORDER BY date, id'), 'closed')
       .map((m) => ({ ...m, topics: topics(m.id) })),
     actions: all('SELECT id, engineer_id AS engineerId, text, from_meeting_id AS fromMeetingId, done_meeting_id AS doneMeetingId, due, item_id AS itemId FROM actions ORDER BY id'),
     followUps: all('SELECT id, text, person, due, item_id AS itemId, done_on AS doneOn FROM followups ORDER BY id'),
     phab: {
       configured, readAt: meta.read_at, error: meta.error, statuses: JSON.parse(meta.statuses), doneStatuses: JSON.parse(meta.done_statuses),
-      notMapped: mapped.notMapped,
+      notMapped: phabOff ? { outside: [], noAssignee: [], hidden: [] } : mapped.notMapped,
     },
   };
 }

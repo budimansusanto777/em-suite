@@ -6,7 +6,7 @@ import { createApp } from './app.js';
 import { backupDaily } from './backup.js';
 import { openDb } from './db.js';
 import { conduit } from './phab/conduit.js';
-import { phabConfig } from './phab/config.js';
+import { explain, phabSettings } from './phab/settings.js';
 
 const PORT = 4817;
 const URL = `http://localhost:${PORT}`;
@@ -16,13 +16,9 @@ const dir = process.env.EM_SUITE_DATA || join(homedir(), 'Library', 'Application
 mkdirSync(dir, { recursive: true, mode: 0o700 });
 
 const db = openDb(join(dir, 'em-suite.db'));
-let phab = null;
-try {
-  phab = phabConfig(process.env, { home: homedir() });
-} catch (error) {
-  console.error(error.message);
-}
-const server = createApp(db, { phab });
+// The settings file sits next to the database but is never copied into backups.
+const settings = phabSettings({ env: process.env, home: homedir(), file: join(dir, 'phabricator.json') });
+const server = createApp(db, { phabSettings: settings });
 
 server.on('error', (error) => {
   if (error.code !== 'EADDRINUSE') throw error;
@@ -32,12 +28,15 @@ server.on('error', (error) => {
 server.listen(PORT, '127.0.0.1', () => {
   backupDaily(db, join(dir, 'backups'), todayLocal());
   console.log(`EM-Suite is running at ${URL}\nPress Ctrl+C to stop.`);
+  const phab = settings.config, { enabled, problem } = settings.view();
+  if (problem) console.error(`Phabricator: ${problem}`);
+  if (!enabled) console.log('Phabricator: off. Turn it on under Manage, Phabricator.');
   if (phab) {
     const extras = [phab.fromArcrc && 'settings from ~/.arcrc', phab.certPath && `client certificate ${phab.certPath}`].filter(Boolean);
     console.log(`Phabricator: ${phab.url}${extras.length ? ` (${extras.join(', ')})` : ''}`);
     conduit(phab, 'conduit.query', {}).then(
       () => console.log('Phabricator: connected.'),
-      (error) => console.error(`Phabricator: ${error.message}${error.reason ? ` Reason: ${error.reason}.` : ''}${error.reason === 'redirect' ? ' This is usually a sign-in page. If arc needs a client certificate for this host, set https.user-cert in ~/.arcrc or PHABRICATOR_CERT.' : ''}`),
+      (error) => console.error(`Phabricator: ${explain(error)}`),
     );
   }
 });

@@ -153,11 +153,12 @@ test('an epic project with no subtasks for its engineer says why', () => {
   assert.match(forms.itemDetail(s, find(s, 1), TODAY, NOW), /T1000 has no subtask assigned to engineer\.a yet/);
 });
 
-test('without settings a linked project names its task with no button', () => {
-  const s = withEpic(sampleState()), html = forms.itemDetail(s, find(s, 1), TODAY, NOW);
-  assert.match(html, /<p class="muted">Phabricator T1000<\/p>/);
-  assert.doesNotMatch(html, /data-act="phab"/);
-  assert.match(forms.itemDetail(s, find(s, 6), TODAY, NOW), /Change task number/, 'a plain link can still change');
+test('with Phabricator off a project shows nothing about it, linked or not', () => {
+  const s = withEpic(sampleState());
+  find(s, 1).steps = []; // What readState sends for a linked project while Phabricator is off.
+  for (const id of [1, 6]) assert.doesNotMatch(forms.itemDetail(s, find(s, id), TODAY, NOW), /Phabricator|task number|data-act="phab"/);
+  const on = configured(withEpic(sampleState()));
+  assert.match(forms.itemDetail(on, find(on, 6), TODAY, NOW), /Change task number/, 'on, a plain link can still change');
 });
 
 test('the Edit checklist text leaves out Phabricator steps', () => {

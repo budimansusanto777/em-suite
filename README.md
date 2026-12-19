@@ -100,23 +100,28 @@ EM-Suite can read your engineers' tasks from Phabricator. It only reads. It neve
 
 A project linked to an epic gets a checklist of the subtasks assigned to its engineer. A step counts as done when it is Resolved in Phabricator, or when you tick it in EM-Suite because the ticket was not closed yet. A tick stays in EM-Suite and belongs to that project: if the task moves to another engineer, it arrives on their project unticked.
 
-To turn it on, create a token in Phabricator under Settings, then Conduit API Tokens. Then start the app with both values:
+Turn it on in the Timeline under **Manage, Phabricator**. While it is off, nothing about Phabricator shows anywhere and the app never contacts it. Turning it off keeps linked epics, usernames, added tasks and ticks, and they come back when it is turned on again.
+
+The dialog needs an address and a Conduit token (create one in Phabricator under Settings, then Conduit API Tokens). Save checks that Phabricator answers. What you type is kept in `phabricator.json` next to the database, readable by your user only. It is never stored in the database and never copied into backups. The token is never shown again: leave its field empty to keep it, or type a new one to replace it.
+
+If you already use `arc`, leave the fields empty: the address, token and client certificate then come from `~/.arcrc`. When `~/.arcrc` lists several hosts, `config.default` picks one, or type the address to choose.
+
+Some Phabricator servers sit behind a sign-in proxy that only lets a request through with a client certificate. `arc` builds that support this read `https.user-cert` and `https.user-key` from `~/.arcrc`, and the app uses the same two files for the same host. To use other files, fill in the certificate and key in the dialog.
+
+The environment can set the same values, and they win over the dialog and `~/.arcrc`:
 
 ```bash
-PHABRICATOR_URL=https://your-phabricator PHABRICATOR_TOKEN=<token> npm start
+PHABRICATOR_URL=https://your-phabricator PHABRICATOR_TOKEN=<token> PHABRICATOR_CERT=<path> PHABRICATOR_KEY=<path> npm start
 ```
 
-If you already use `arc`, you can leave both values out: the app then reads the address and token from `~/.arcrc`. When `~/.arcrc` lists several hosts, `config.default` picks one, or set `PHABRICATOR_URL` to choose. Values in the environment always win over `~/.arcrc`.
-
-Some Phabricator servers sit behind a sign-in proxy that only lets a request through with a client certificate. `arc` builds that support this read `https.user-cert` and `https.user-key` from `~/.arcrc`, and the app uses the same two files for the same host. To name other files, set `PHABRICATOR_CERT` and, when the key is a separate file, `PHABRICATOR_KEY`.
-
-At start the app prints the address, where the settings came from and the certificate path, then whether Phabricator answered. It never prints the token or the key. If no address or token is found, the feature stays off and the rest of the app works as before.
+Until you choose in the dialog, the feature is on when both `PHABRICATOR_URL` and `PHABRICATOR_TOKEN` are set, and off otherwise, even with a `~/.arcrc`. At start the app prints the address, where the settings came from and the certificate path, then whether Phabricator answered. It never prints the token or the key.
 
 ## Data and backups
 
 All data lives in `~/Library/Application Support/EM-Suite/`:
 
 - `em-suite.db` is the database.
+- `phabricator.json` holds the Phabricator settings and token, if you saved any. It is not in the backups.
 - `backups/` holds daily copies. A backup is made when the app starts, and the last 14 are kept. An app left running for days makes no new backup.
 - `backups/before-version-….db` is made right before the database is upgraded to a new version, for example version 3 for priority and version 4 for follow ups and project results. These files are never deleted. Older copies are named `sebelum-versi-….db`.
 

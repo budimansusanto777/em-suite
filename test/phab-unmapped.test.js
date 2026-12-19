@@ -115,7 +115,8 @@ test('not rendered when not configured', () => {
   s.phab.configured = false;
   assert.equal(renderUnmapped(s, TODAY), '');
   const timeline = renderTimeline(s, VIEW, TODAY);
-  assert.doesNotMatch(timeline, /id="unmapped"|data-act="phabSettings"/);
+  assert.doesNotMatch(timeline, /id="unmapped"/);
+  assert.match(timeline, /data-act="phabSettings">Phabricator</, 'Manage always offers the setting, so it can be turned on');
 });
 
 test('the Timeline shows the section after Unscheduled OKRs and Manage has Phabricator', () => {
@@ -132,13 +133,13 @@ test('pin popup lists only the allowed projects', () => {
   assert.match(b, /<h2 id="dlgT">Add T1005 to a project<\/h2>/);
   assert.deepEqual(radios(b), [1], 'open projects on T1000 only');
   assert.match(b, /<label class="turn"><input type="radio" name="itemId" value="1" checked required><span>Engineer A, OKR-1: Change the approval flow<small>2 of 4 · target 18 Dec<\/small><\/span><\/label>/);
-  assert.match(b, /<p class="muted"><small>T1005 becomes a read-only step on that project's checklist. Phabricator is not changed.<\/small><\/p>/);
+  assert.match(b, /<p class="muted"><small>T1005 becomes a step on that project's checklist. Phabricator is not changed.<\/small><\/p>/);
   assert.match(b, /<button class="btn main">Add to project<\/button>/);
 
   const a = pinForm(s, 'T1101', 'project');
   assert.deepEqual(radios(a), [3], "Engineer A's open manual OKR projects: not the epic one, not Adhoc");
   assert.match(a, /value="3" checked required><span>Engineer A, OKR-4: Remove old alerts<small>No checklist · target 8 Jan<\/small>/);
-  assert.match(a, /T1101 becomes a read-only step on that project's checklist/);
+  assert.match(a, /T1101 becomes a step on that project's checklist/);
   assert.deepEqual(radios(pinForm(s, 'T1120', 'project')), [4]);
   assert.equal(pinForm(s, 'T9999', 'project'), '', 'a row that left Not mapped opens nothing');
 });
@@ -147,13 +148,53 @@ test('a form escapes its id', () => {
   assert.match(forms.form('pin', 'T1"<', '', 'Add'), /^<form data-form="pin" data-id="T1&quot;&lt;">/);
 });
 
+const VIEW_ON = {
+  enabled: true, problem: null,
+  url: { value: '', from: 'arcrc', shown: 'https://p.example.com/api/' },
+  token: { saved: false, from: 'arcrc' },
+  cert: { value: '', from: 'arcrc', shown: '/home/me/me.crt' },
+  key: { value: '', from: null, shown: '' },
+};
+
 test('settings list closed statuses with the done ones ticked', () => {
   const s = configured({}, { doneStatuses: ['resolved', 'invalid'] });
-  const html = settingsForm(s);
+  const html = settingsForm(s, VIEW_ON);
   assert.match(html, /^<form data-form="phabSettings" data-id="">/);
   assert.match(html, /<h2 id="dlgT">Phabricator<\/h2>/);
   assert.match(html, /<legend>Statuses that count as done<\/legend>/);
   const boxes = [...html.matchAll(/<input type="checkbox" name="done" value="(\w+)"( checked)?>/g)].map((m) => [m[1], Boolean(m[2])]);
   assert.deepEqual(boxes, [['resolved', true], ['wontfix', false], ['invalid', true]]);
   assert.match(html, /<button class="btn main">Save<\/button>/);
+});
+
+test('settings: off shows only the switch, and the fields stay in the form for later', () => {
+  const s = configured();
+  s.phab.configured = false;
+  const html = settingsForm(s, { ...VIEW_ON, enabled: false });
+  assert.match(html, /<label class="check setting"><input type="checkbox" name="enabled"><span>Read tasks from Phabricator<\/span><\/label>/);
+  assert.match(html, /<div class="fields" id="phabFields" hidden>/);
+  assert.doesNotMatch(html, /Statuses that count as done/);
+});
+
+test('settings: empty fields show what ~/.arcrc gives, and the token is never filled in', () => {
+  const html = settingsForm(configured(), { ...VIEW_ON, token: { saved: true, from: 'saved' } });
+  assert.match(html, /<input type="checkbox" name="enabled" checked>/);
+  assert.match(html, /<div class="fields" id="phabFields">/);
+  assert.match(html, /Address <span class="src">from ~\/\.arcrc<\/span><input type="url" name="url" value="" placeholder="https:\/\/p\.example\.com\/api\/"/);
+  assert.match(html, /<input type="password" name="token" value="" placeholder="Saved\. Type a new one to replace it\." autocomplete="off">/);
+  assert.match(html, /name="cert" value="" placeholder="\/home\/me\/me\.crt"/);
+  assert.match(html, /<div class="box ok" role="status"><b>Connected<\/b> Read 10 minutes ago<\/div>/);
+});
+
+test('settings: environment values are locked, and a failed check or problem is shown', () => {
+  const view = { ...VIEW_ON, url: { value: '', from: 'env', shown: 'https://env.example.com' }, token: { saved: false, from: 'env' } };
+  const locked = settingsForm(configured(), view);
+  assert.match(locked, /<input type="url" name="url" value="" placeholder="https:\/\/env\.example\.com" disabled><small>Set by PHABRICATOR_URL<\/small>/);
+  assert.match(locked, /name="token" value="" placeholder="Set by PHABRICATOR_TOKEN" autocomplete="off" disabled>/);
+  const failed = settingsForm(configured(), VIEW_ON, { connected: false, message: 'Phabricator sent a sign-in page.<b>' });
+  assert.match(failed, /<div class="box bad" role="alert"><b>Not connected<\/b> Phabricator sent a sign-in page\.&lt;b&gt;<\/div>/);
+  const s = configured();
+  s.phab.configured = false;
+  const problem = settingsForm(s, { ...VIEW_ON, problem: 'No address or Conduit token yet.' });
+  assert.match(problem, /<div class="box bad" role="alert"><b>Not set up<\/b> No address or Conduit token yet\.<\/div>/);
 });

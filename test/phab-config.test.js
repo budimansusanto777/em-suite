@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { phabConfig } from '../server/phab/config.js';
+import { phabConfig, phabSources } from '../server/phab/config.js';
 
 test('config needs both values and https', () => {
   assert.equal(phabConfig({}), null);
@@ -115,4 +115,29 @@ test('an arcrc host without a token, a broken arcrc, and no arcrc', () => {
 test('a broken arcrc does not matter when the environment has both values', () => {
   const config = phabConfig({ PHABRICATOR_URL: 'https://p.example.com', PHABRICATOR_TOKEN: 't' }, { home: fakeHome('{ not json') });
   assert.deepEqual(config, { url: 'https://p.example.com', token: 't' });
+});
+
+test('values saved in the app come after the environment and before ~/.arcrc', () => {
+  const home = fakeHome(); writeFileSync(join(home, '.arcrc'), JSON.stringify(ARC(home)));
+  const saved = { url: 'https://p.example.com', token: 'saved-token' };
+  assert.equal(phabConfig({}, { home, saved }).token, 'saved-token');
+  assert.equal(phabConfig({ PHABRICATOR_TOKEN: 'env-token' }, { home, saved }).token, 'env-token');
+  assert.equal(phabConfig({}, { home, saved: { url: 'https://p.example.com' } }).token, 'cli-fake');
+  assert.equal(phabConfig({}, { saved }).url, 'https://p.example.com');
+  assert.throws(() => phabConfig({}, { saved: { url: 'http://p.example.com', token: 't' } }), /^Error: The address must start with https:\/\/$/);
+});
+
+test('a saved certificate takes its key from the saved values only', () => {
+  const home = fakeHome(); writeFileSync(join(home, '.arcrc'), JSON.stringify(ARC(home)));
+  writeFileSync(join(home, 'certs', 'mine.crt'), 'MINE');
+  const config = phabConfig({}, { home, saved: { cert: join(home, 'certs', 'mine.crt') } });
+  assert.equal(String(config.cert), 'MINE');
+  assert.equal(config.key, undefined);
+});
+
+test('phabSources says where each value comes from, without reading the certificate', () => {
+  const home = fakeHome(); writeFileSync(join(home, '.arcrc'), JSON.stringify(ARC(home)));
+  const src = phabSources({ PHABRICATOR_URL: 'https://p.example.com' }, { home, saved: { token: 'x' } });
+  assert.deepEqual([src.url.from, src.token.from, src.cert.from, src.key.from], ['env', 'saved', 'arcrc', 'arcrc']);
+  assert.equal(src.cert.value, join(home, 'certs', 'me.crt'));
 });

@@ -147,7 +147,7 @@ export function pinForm(state, task, kind, today = todayLocal()) {
     return form('pin', task, `${title(`Add ${task} to On-call`)}
       <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)} · created ${fmt(row.createdOn)}</p></div>
       <fieldset class="turns"><legend>${name}'s on-call turns${semester}</legend>${turnChoices(state, row, today)}</fieldset>
-      <p class="muted"><small>${esc(task)} becomes a read-only step on that turn's checklist. Phabricator is not changed.</small></p>`, 'Add to On-call');
+      <p class="muted"><small>${esc(task)} becomes a step on that turn's checklist. Phabricator is not changed.</small></p>`, 'Add to On-call');
   }
   const choices = pinTargets(state, row).map((item, n) => {
     const done = item.steps.filter((s) => s.done).length;
@@ -158,14 +158,53 @@ export function pinForm(state, task, kind, today = todayLocal()) {
   return form('pin', task, `${title(`Add ${task} to a project`)}
     <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)}</p></div>
     <fieldset class="turns"><legend>${legend}</legend>${choices}</fieldset>
-    <p class="muted"><small>${esc(task)} becomes a read-only step on that project's checklist. Phabricator is not changed.</small></p>`, 'Add to project');
+    <p class="muted"><small>${esc(task)} becomes a step on that project's checklist. Phabricator is not changed.</small></p>`, 'Add to project');
 }
 
-/** Manage, Phabricator: which closed statuses count as done. */
-export function settingsForm(state) {
+const ENV_NAMES = { url: 'PHABRICATOR_URL', token: 'PHABRICATOR_TOKEN', cert: 'PHABRICATOR_CERT', key: 'PHABRICATOR_KEY' };
+
+/** One text field. Empty, it shows what the environment or ~/.arcrc gives; a value from the environment cannot be changed here. */
+function sourceField(name, label, f, type, hint) {
+  const env = f.from === 'env';
+  const from = f.from === 'arcrc' && !f.value ? ' <span class="src">from ~/.arcrc</span>' : hint ? ` <span class="src">${hint}</span>` : '';
+  const placeholder = f.shown && !f.value ? f.shown : '';
+  return `<label class="f">${label}${from}<input type="${type}" name="${name}" value="${esc(f.value)}" placeholder="${esc(placeholder)}"${env ? ' disabled' : ''}>${
+    env ? `<small>Set by ${ENV_NAMES[name]}</small>` : ''}</label>`;
+}
+
+function tokenField(t) {
+  const placeholder = { env: 'Set by PHABRICATOR_TOKEN', saved: 'Saved. Type a new one to replace it.', arcrc: 'Saved in ~/.arcrc' }[t.from] ?? 'api-...';
+  const from = t.from === 'arcrc' ? ' <span class="src">from ~/.arcrc</span>' : '';
+  return `<label class="f">Conduit token${from}<input type="password" name="token" value="" placeholder="${placeholder}" autocomplete="off"${t.from === 'env' ? ' disabled' : ''}>${
+    t.from ? '' : '<small>Create one in Phabricator under Settings, Conduit API Tokens.</small>'}</label>`;
+}
+
+/** Whether Phabricator answered: the result of the last Save, a setup problem, or the last read. */
+function statusBox(state, view, result) {
+  if (result?.connected === false) return `<div class="box bad" role="alert"><b>Not connected</b> ${esc(result.message)}</div>`;
+  if (view.enabled && view.problem) return `<div class="box bad" role="alert"><b>Not set up</b> ${esc(view.problem)}</div>`;
+  if (!state.phab.configured) return '';
+  if (state.phab.error) return `<div class="box bad" role="alert"><b>Not connected</b> ${esc(readNote(state))}</div>`;
+  return `<div class="box ok" role="status"><b>Connected</b> ${esc(readNote(state))}</div>`;
+}
+
+/**
+ * Manage, Phabricator: the on/off switch, where the address, token and certificate come from, and which closed
+ * statuses count as done. `view` comes from GET /api/phab/settings; it never holds the token itself.
+ */
+export function settingsForm(state, view, result = null) {
   const { statuses, doneStatuses } = state.phab, closed = statuses.filter((s) => !s.open);
   const boxes = closed.map((s) => `<label><input type="checkbox" name="done" value="${esc(s.value)}"${doneStatuses.includes(s.value) ? ' checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
+  const done = state.phab.configured ? `<fieldset class="choice"><legend>Statuses that count as done</legend>${boxes || '<p class="muted">Read Phabricator first to see its statuses</p>'}</fieldset>
+      <p class="muted"><small>A task with a closed status that is not ticked is left out of the checklist.</small></p>` : '';
   return form('phabSettings', null, `${title('Phabricator')}
-    <fieldset class="choice"><legend>Statuses that count as done</legend>${boxes || '<p class="muted">Read Phabricator first to see its statuses</p>'}</fieldset>
-    <p class="muted"><small>A task with a closed status that is not ticked is left out of the checklist. Changes show at once.</small></p>`, 'Save');
+    <label class="check setting"><input type="checkbox" name="enabled"${view.enabled ? ' checked' : ''}><span>Read tasks from Phabricator</span></label>
+    <div class="fields" id="phabFields"${view.enabled ? '' : ' hidden'}>
+      ${sourceField('url', 'Address', view.url, 'url')}
+      ${tokenField(view.token)}
+      <div class="pair">${sourceField('cert', 'Client certificate', view.cert, 'text', 'optional')}${sourceField('key', 'Key', view.key, 'text', 'optional')}</div>
+      ${statusBox(state, view, result)}
+      ${done}
+    </div>
+    <p class="muted"><small>EM-Suite only reads from Phabricator. Empty fields come from ~/.arcrc. The token is kept in a file only you can read, never in the database or its backups.</small></p>`, 'Save');
 }

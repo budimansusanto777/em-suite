@@ -47,7 +47,7 @@ test('the range picker marks the one in use', () => {
 
 test('engineers, semesters, and types are managed from one menu', () => {
   const menu = renderTimeline(sampleState(), VIEW, TODAY).match(/<details class="menu">.*?<\/details>/s)[0];
-  assert.deepEqual([...menu.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['engineers', 'semesters', 'types']);
+  assert.deepEqual([...menu.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['engineers', 'semesters', 'types', 'phabSettings']);
 });
 
 test('semester boundaries stay visible', () => {

@@ -37,6 +37,54 @@ function pickHost(arc, wanted) {
   return hosts[0] ?? null;
 }
 
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+/**
+ * Where each setting comes from: the environment, then the values saved in the app, then ~/.arcrc.
+ * Each found value is `{ value, from }` with from 'env', 'saved' or 'arcrc'. The certificate's key
+ * always comes from the same place as the certificate.
+ */
+export function phabSources(env, { home, saved = {} } = {}) {
+  const layers = [
+    ['env', { url: env.PHABRICATOR_URL, token: env.PHABRICATOR_TOKEN, cert: env.PHABRICATOR_CERT, key: env.PHABRICATOR_KEY }],
+    ['saved', saved],
+  ];
+  const pick = (name) => {
+    for (const [from, layer] of layers) if (text(layer[name])) return { value: text(layer[name]), from };
+    return null;
+  };
+  let url = pick('url'), token = pick('token'), cert = pick('cert'), key = null;
+  if (cert) {
+    const sameLayer = text(Object.fromEntries(layers)[cert.from].key);
+    if (sameLayer) key = { value: sameLayer, from: cert.from };
+  }
+
+  const arc = home ? readArcrc(home) : null;
+  let arcHost = null, arcProblem = null;
+  if (arc?.broken) arcProblem = '~/.arcrc could not be read as JSON.';
+  else if (arc) {
+    try {
+      arcHost = pickHost(arc, url?.value);
+    } catch (error) {
+      arcProblem = error.message;
+    }
+  }
+  if (arcHost) {
+    const saved = text(arc.hosts[arcHost]?.token);
+    url ??= { value: arcHost, from: 'arcrc' };
+    if (!token && saved) token = { value: saved, from: 'arcrc' };
+    if (!token && !saved) arcProblem = `~/.arcrc has no Conduit token for ${arcHost}. Set PHABRICATOR_TOKEN.`;
+    // arc's certificate is only sent to a host that ~/.arcrc lists.
+    const arcCert = text(arc.config?.['https.user-cert']);
+    if (!cert && arcCert) {
+      cert = { value: arcCert, from: 'arcrc' };
+      const arcKey = text(arc.config?.['https.user-key']);
+      key = arcKey ? { value: arcKey, from: 'arcrc' } : null;
+    }
+  }
+  return { url, token, cert, key, arcProblem };
+}
+
 function readPem(path, home, what) {
   const full = resolve(home ?? process.cwd(), path);
   try {
@@ -47,53 +95,35 @@ function readPem(path, home, what) {
 }
 
 /**
- * Reads the Phabricator settings. Returns null unless a URL and a token are found.
- * The environment comes first. With `home`, ~/.arcrc fills what the environment leaves out,
- * including the client certificate that arc sends (https.user-cert and https.user-key).
+ * Reads the Phabricator settings. Returns null unless an address and a token are found.
+ * The environment comes first, then `saved` (what the settings dialog stored), then ~/.arcrc when `home` is given.
  */
-export function phabConfig(env, { home } = {}) {
-  let raw = env.PHABRICATOR_URL?.trim();
-  let token = env.PHABRICATOR_TOKEN?.trim();
-  const arc = home ? readArcrc(home) : null;
-  let fromArcrc = false;
-  if (!raw || !token) {
-    if (arc?.broken) throw new Error('~/.arcrc could not be read as JSON.');
-    const host = arc ? pickHost(arc, raw) : null;
-    if (host) {
-      const saved = arc.hosts[host]?.token;
-      if (!token && (typeof saved !== 'string' || !saved)) throw new Error(`~/.arcrc has no Conduit token for ${host}. Set PHABRICATOR_TOKEN.`);
-      fromArcrc = !raw || !token;
-      raw ||= host;
-      token ||= saved;
-    }
+export function phabConfig(env, { home, saved = {} } = {}) {
+  const src = phabSources(env, { home, saved });
+  if (!src.url || !src.token) {
+    if (src.arcProblem) throw new Error(src.arcProblem);
+    return null;
   }
-  if (!raw || !token) return null;
+  const name = src.url.from === 'env' ? 'PHABRICATOR_URL' : 'The address';
   let url;
   try {
-    url = new URL(raw);
+    url = new URL(src.url.value);
   } catch {
-    throw new Error('PHABRICATOR_URL must start with https://');
+    throw new Error(`${name} must start with https://`);
   }
   // The URL is printed at start and sent to the server, so it must hold no password, and the API path goes after it.
   if (url.username || url.password || url.search || url.hash) {
-    throw new Error('PHABRICATOR_URL must not hold a user name, password, query or fragment');
+    throw new Error(`${name} must not hold a user name, password, query or fragment`);
   }
   const local = url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
-  if (url.protocol !== 'https:' && !local) throw new Error('PHABRICATOR_URL must start with https://');
-  const config = { url: site(url.href), token };
-  if (fromArcrc) config.fromArcrc = true;
-
-  // arc's certificate is only sent to a host that ~/.arcrc lists.
-  const arcCert = arc && !arc.broken && pickHost(arc, config.url) ? arc.config ?? {} : {};
-  const envCert = env.PHABRICATOR_CERT?.trim();
-  const certPath = envCert || arcCert['https.user-cert'];
-  if (certPath) {
-    // A certificate from the environment never takes the key from ~/.arcrc.
-    const keyPath = env.PHABRICATOR_KEY?.trim() || (envCert ? null : arcCert['https.user-key']);
-    const cert = readPem(certPath, home, 'certificate');
+  if (url.protocol !== 'https:' && !local) throw new Error(`${name} must start with https://`);
+  const config = { url: site(url.href), token: src.token.value };
+  if (src.url.from === 'arcrc' || src.token.from === 'arcrc') config.fromArcrc = true;
+  if (src.cert) {
+    const cert = readPem(src.cert.value, home, 'certificate');
     config.cert = cert.data;
     config.certPath = cert.path;
-    if (keyPath) config.key = readPem(keyPath, home, 'key').data;
+    if (src.key) config.key = readPem(src.key.value, home, 'key').data;
   }
   return config;
 }
