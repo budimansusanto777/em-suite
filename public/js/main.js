@@ -510,6 +510,13 @@ const actions = {
   phabRefresh: () => readPhab({ quiet: false }),
   hideTask: async (v) => { if (await act('hideTask', { task: v })) keepUnmappedFocus(); },
   unhideTask: async (v) => { if (await act('unhideTask', { task: v })) keepUnmappedFocus(); },
+  unpin: async (v) => {
+    const shown = detailId;
+    if (!await act('unpinTask', { task: v })) return;
+    redrawDetail(shown);
+    // The button left with its step, so focus moves to the next Remove, or to Close.
+    if (dialog.open && !dialog.contains(document.activeElement)) dialog.querySelector('[data-act="unpin"], [data-act="close"]')?.focus({ preventScroll: true });
+  },
   pinOpen: (v) => {
     const [task, mode = 'project'] = v.split(':');
     const html = pinForm(state, task, mode);

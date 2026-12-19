@@ -5,6 +5,8 @@ import { form, title } from './forms.js';
 import { byId, esc, fmt, itemLabel, manualStep, plural } from './ui.js';
 
 const PROGRESS = /^in[ -]?progress$/i;
+/** The stored error of a Phabricator that lacks a method EM-Suite needs. Fixing it needs an upgrade, not a retry. */
+const TOO_OLD = 'This Phabricator is too old for EM-Suite.';
 
 function tag({ done, phab }) {
   if (done) return `<span class="tag res">${esc(phab.statusName)}${phab.resolvedOn ? ` ${fmt(phab.resolvedOn)}` : ''}</span>`;
@@ -12,10 +14,17 @@ function tag({ done, phab }) {
   return `<span class="tag${prog ? ' prog' : ''}">${esc(phab.statusName)}</span>`;
 }
 
-/** The checklist with Phabricator steps read only. Manual steps in the same list keep their checkbox. */
-export const phabSteps = (item) => `<ul class="phab">${item.steps.map((s) => (s.phab
-  ? `<li><span><span class="tid">${esc(s.phab.task)}</span> ${esc(s.text)}</span>${tag(s)}</li>`
-  : manualStep(s))).join('')}</ul>`;
+const removeButton = (task) => `<button class="link" data-act="unpin" data-v="${esc(task)}" aria-label="Remove ${esc(task)} from this schedule">Remove</button>`;
+
+/**
+ * The checklist with Phabricator steps read only. Manual steps in the same list keep their checkbox.
+ * With `removable`, a task added by hand gets a Remove button.
+ */
+export const phabSteps = (item, removable = false) => `<ul class="phab">${item.steps.map((s) => {
+  if (!s.phab) return manualStep(s);
+  const end = removable && s.phab.pinned ? `<span class="acts">${tag(s)}${removeButton(s.phab.task)}</span>` : tag(s);
+  return `<li><span><span class="tid">${esc(s.phab.task)}</span> ${esc(s.text)}</span>${end}</li>`;
+}).join('')}</ul>`;
 
 function since(readAt, now) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(readAt)) / 60000));
@@ -28,7 +37,10 @@ function since(readAt, now) {
 /** When the copy was read, or that the last read failed. */
 export function readNote(state, now = Date.now()) {
   const { readAt, error } = state.phab;
-  if (error) return `Phabricator could not be reached${readAt ? `. Checklist as read ${since(readAt, now)}` : ''}`;
+  if (error) {
+    const what = error === TOO_OLD ? TOO_OLD.slice(0, -1) : 'Phabricator could not be reached';
+    return `${what}${readAt ? `. Checklist as read ${since(readAt, now)}` : ''}`;
+  }
   return readAt ? `Read ${since(readAt, now)}` : 'Not read yet';
 }
 
@@ -49,7 +61,7 @@ export function phabSection(state, item, now) {
   ].filter(Boolean).join('. ');
   return `<h3>From Phabricator, ${esc(item.phabTask)}, ${done} of ${item.steps.length} Resolved</h3>
     ${state.phab.error ? `<p class="box off">${note}</p>` : `<p class="muted"><small>${note}</small></p>`}
-    ${item.steps.length ? phabSteps(item) : item.phabChecklist === 'epic' ? `<p class="box">${empty}</p>` : ''}
+    ${item.steps.length ? phabSteps(item, state.phab.configured) : item.phabChecklist === 'epic' ? `<p class="box">${empty}</p>` : ''}
     ${also ? `<p class="muted"><small>${also}</small></p>` : ''}`;
 }
 

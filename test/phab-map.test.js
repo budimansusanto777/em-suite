@@ -191,3 +191,18 @@ test('a plain task link does not take a leaf off the epic checklist', () => {
   w.items.push({ id: 2, engineerId: 1, phabTask: 'T1002', phabChecklist: null, steps: [] });
   assert.deepEqual(ids(mapPhab(w).steps.get(1)), ['T1001', 'T1002']);
 });
+
+test('only a task added by hand is marked pinned', () => {
+  const w = world({
+    items: [
+      { id: 1, engineerId: 1, phabTask: 'T1000', phabChecklist: 'epic', steps: [] },
+      { id: 2, engineerId: 1, phabTask: 'T1101', phabChecklist: 'task', steps: [] },
+    ],
+    tasks: [task(1000), task(1001, { ownerPhid: A }), task(1005), task(1101), task(1102)],
+    subtasks: [leaf(1001), leaf(1005)],
+    pins: [{ taskId: 1005, itemId: 1 }, { taskId: 1102, itemId: 2 }],
+  });
+  const pinned = (itemId) => mapPhab(w).steps.get(itemId).map((s) => [s.id, s.phab.pinned === true]);
+  assert.deepEqual(pinned(1), [['T1001', false], ['T1005', true]]);
+  assert.deepEqual(pinned(2), [['T1101', false], ['T1102', true]]);
+});

@@ -88,10 +88,13 @@ export const stepCount = (item) => `${item.steps.filter((s) => s.done).length} o
 export const manualStep = (s) => `
   <li><label class="check"><input type="checkbox" data-act="check" data-v="${s.id}"${s.done ? ' checked' : ''}><span>${esc(s.text)}</span></label></li>`;
 
-/** Steps read from Phabricator have no checkbox, so a list with any of them is drawn by `phabSteps`. */
-export function stepList(item) {
+/**
+ * Steps read from Phabricator have no checkbox, so a list with any of them is drawn by `phabSteps`.
+ * `removable` gives tasks added by hand a Remove button.
+ */
+export function stepList(item, removable = false) {
   if (!item.steps.length) return '';
-  return item.steps.some((s) => s.phab) ? phabSteps(item) : `<ul class="steps">${item.steps.map(manualStep).join('')}</ul>`;
+  return item.steps.some((s) => s.phab) ? phabSteps(item, removable) : `<ul class="steps">${item.steps.map(manualStep).join('')}</ul>`;
 }
 
 /** What a finished project achieved, or a button to fill it in. Other work has no result. */

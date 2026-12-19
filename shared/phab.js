@@ -32,11 +32,13 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   // A task that is an item's own checklist counts there only, never also as an epic leaf.
   const ownTasks = new Set(items.filter((i) => i.phabChecklist === 'task').map((i) => num(i.phabTask)).filter((n) => n !== null));
 
-  const toStep = (task) => ({
+  // `pinned` marks a task added to the item by hand, which can be taken off again.
+  const toStep = (task, pinned) => ({
     id: `T${task.id}`, text: task.title, done: done.has(task.status),
     phab: {
       task: `T${task.id}`, status: task.status, statusName: task.statusName,
       resolvedOn: done.has(task.status) && task.closedOn ? day(task.closedOn) : null, modifiedOn: day(task.modifiedOn),
+      ...(pinned ? { pinned: true } : {}),
     },
   });
   const counts = (task) => task && (task.open || done.has(task.status));
@@ -54,7 +56,7 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
     }
     const mine = pins.filter((p) => p.itemId === item.id).map((p) => p.taskId).sort((a, b) => a - b);
     if (!item.phabChecklist && !mine.length) continue;
-    const mapped = [...new Set([...taskIds, ...mine])].map((id) => taskById.get(id)).filter(counts).map(toStep);
+    const mapped = [...new Set([...taskIds, ...mine])].map((id) => taskById.get(id)).filter(counts).map((t) => toStep(t, !taskIds.includes(t.id)));
     steps.set(item.id, [...(item.phabChecklist ? [] : item.steps ?? []), ...mapped]);
     let latest = null;
     for (const s of mapped) {

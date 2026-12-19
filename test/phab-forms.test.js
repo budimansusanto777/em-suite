@@ -172,3 +172,32 @@ test('the manual checklist field has its own id, so it can be hidden alone', () 
   const html = forms.itemForm(configured(), { okrId: 1, start: TODAY, end: TODAY });
   assert.match(html, /<label class="f" id="stepsF">Checklist \(optional\)<textarea name="steps"/);
 });
+
+test('readNote names a Phabricator that is too old', () => {
+  const note = (readAt) => readNote(configured(sampleState(), { readAt, error: 'This Phabricator is too old for EM-Suite.' }), NOW);
+  assert.equal(note(null), 'This Phabricator is too old for EM-Suite');
+  assert.equal(note(ago(10)), 'This Phabricator is too old for EM-Suite. Checklist as read 10 minutes ago');
+});
+
+const REMOVE = (task) => `<button class="link" data-act="unpin" data-v="${task}" aria-label="Remove ${task} from this schedule">Remove</button>`;
+
+test('a task added by hand can be removed in the detail, a leaf and the own task cannot', () => {
+  const s = withEpic(configured()), epicItem = find(s, 1);
+  epicItem.steps.push({ ...phabStep('T1009', 'Added by hand', 'open', 'Open'), phab: { ...phabStep('T1009', '', 'open', 'Open').phab, pinned: true } });
+  const html = forms.itemDetail(s, epicItem, TODAY, NOW);
+  assert.ok(html.includes(REMOVE('T1009')));
+  assert.equal(html.match(/data-act="unpin"/g).length, 1, 'epic leaves have no Remove');
+  const manual = find(s, 2);
+  manual.steps.push({ ...phabStep('T1101', 'Double callbacks', 'open', 'Open'), phab: { ...phabStep('T1101', '', 'open', 'Open').phab, pinned: true } });
+  assert.ok(forms.itemDetail(s, manual, TODAY, NOW).includes(REMOVE('T1101')));
+  const own = find(s, 5);
+  Object.assign(own, { phabTask: 'T3', phabChecklist: 'task', steps: [phabStep('T3', 'Own task', 'open', 'Open')] });
+  assert.doesNotMatch(forms.itemDetail(s, own, TODAY, NOW), /data-act="unpin"/);
+});
+
+test('without settings a task added by hand has no Remove', () => {
+  const s = sampleState(), manual = find(s, 2);
+  manual.steps.push({ ...phabStep('T1101', 'Double callbacks', 'open', 'Open'), phab: { ...phabStep('T1101', '', 'open', 'Open').phab, pinned: true } });
+  assert.doesNotMatch(forms.itemDetail(s, manual, TODAY, NOW), /data-act="unpin"/);
+  assert.doesNotMatch(stepList(manual), /data-act="unpin"/, 'lists outside the detail stay read only');
+});

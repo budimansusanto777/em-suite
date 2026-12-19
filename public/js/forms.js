@@ -112,7 +112,7 @@ export function itemDetail(state, item, today, now = Date.now()) {
     ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${shows ? lastLine(item, today) + promptBox(item, today, true) : ''}${board}
     ${taskLine}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
-    ${linked ? phabSection(state, item, now) : item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
+    ${linked ? phabSection(state, item, now) : item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item, configured(state))}` : ''}
     ${okr && item.doneOn ? resultSection(item) : ''}
     ${okr ? followUpList(state, item, today) : ''}
     ${item.history.length ? historyList(item) : ''}
