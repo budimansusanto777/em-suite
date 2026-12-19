@@ -1,6 +1,7 @@
 import { awayRanges, condition, isAway, isDeprio } from '../../../shared/calc.js';
 import { addDays, diffDays, mondayOf } from '../../../shared/dates.js';
 import { axis, lanes, legend, ruler } from '../axis.js';
+import { renderUnmapped } from './unmapped.js';
 import { byId, esc, fmt, headline, noEngineers, okrName, openMeeting, opts, plural, projectsOf } from '../ui.js';
 
 const WEEKS = 8, NAME_WIDTH = 168;
@@ -58,10 +59,12 @@ export function renderTimeline(state, view, today) {
   return `<div class="top"><h1>${title(state, engineers, today)}</h1><div class="tools">
       <label class="f">Range<select id="timelineRange">${opts(ranges, semester?.id ?? `w${view.weeks ?? WEEKS}`)}</select></label>
       <details class="menu"><summary class="btn">Manage</summary><ul>
-        <li><button class="link" data-act="engineers">Engineer</button></li><li><button class="link" data-act="semesters">Semester</button></li><li><button class="link" data-act="types">Schedule types</button></li></ul></details>
+        <li><button class="link" data-act="engineers">Engineer</button></li><li><button class="link" data-act="semesters">Semester</button></li><li><button class="link" data-act="types">Schedule types</button></li>${
+        state.phab?.configured ? '<li><button class="link" data-act="phabSettings">Phabricator</button></li>' : ''}</ul></details>
       <button class="btn main" data-act="addItem">Add schedule</button></div></div>
     <div class="board time scroll" tabindex="0" role="region" aria-label="Timeline per engineer"><div class="inner" style="--min:${NAME_WIDTH + days * ax.dayWidth}px">
       <div class="row ruler"><div class="who"></div>${ruler(ax, bands)}</div>${engineers.map(row).join('')}</div></div>
     ${legend(state.types)}<p class="hint">Click an empty date to add a schedule, or drag to pick a range</p>
-    <section class="sec"><h2>Unscheduled OKRs</h2>${unplanned(state)}</section>`;
+    <section class="sec"><h2>Unscheduled OKRs</h2>${unplanned(state)}</section>
+    ${renderUnmapped(state, today)}`;
 }

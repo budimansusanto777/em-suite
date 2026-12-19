@@ -113,6 +113,24 @@ input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointe
 .tag { padding: 4px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: var(--open-bg); color: var(--ink); }
 .tag.res { background: var(--res-bg); color: var(--res-ink); }
 .tag.prog { background: var(--prog-bg); color: var(--prog-ink); }
+/* Not mapped: the task on the left, actions in one right-hand column, Hide last and quiet. */
+#unmapped > .box, #unmapped > p { max-width: 840px; margin-top: 8px; }
+#unmapped h3 { margin-top: 24px; }
+#unmapped h2:focus { outline: 0; }
+.count { margin-left: 4px; font-weight: 400; color: var(--muted); }
+#unmapped .list li { justify-content: space-between; padding: 12px 0; }
+#unmapped .acts { justify-content: flex-end; align-items: center; gap: 8px; font-size: 15px; }
+#unmapped .acts .link { padding: 0 8px; }
+#unmapped details { max-width: 840px; margin-top: 24px; padding-top: 12px; border-top: 1px solid var(--line); }
+#unmapped summary { padding: 11px 0; font-weight: 600; }
+#unmapped summary:hover { text-decoration: underline; }
+.turns { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.turns legend { margin-bottom: 8px; padding: 0; font-size: 13px; font-weight: 600; }
+.turn { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.turn:hover { border-color: var(--edge); }
+.turn:has(:checked) { padding: 7px 11px; border: 2px solid var(--okr); }
+.turn input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--okr); }
+.turn small { display: block; color: var(--muted); }
 
 /* The board: one grid per page, so the line for today runs through every row. */
 .board { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--edge); background: var(--surface); }
@@ -273,7 +291,7 @@ dialog > .end { margin-top: 24px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .choice { display: grid; min-width: 0; margin: 0; padding: 0; border: 0; }
 .choice legend { padding: 0; font-size: 13px; font-weight: 600; }
-.choice label { display: flex; align-items: flex-start; gap: 12px; padding: 8px 0; cursor: pointer; }
+.choice label { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 8px 0; cursor: pointer; }
 .choice input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--okr); }
 .choice small { display: block; color: var(--muted); }
 .types { display: grid; grid-template-columns: minmax(0, 1fr) 52px 152px auto; gap: 8px; align-items: center; }
@@ -318,6 +336,7 @@ dialog > .end { margin-top: 24px; }
   .okr .row > .num { flex-flow: row wrap; grid-column: 1 / -1; grid-row: 3; justify-content: flex-start; align-items: baseline; gap: 0 12px; padding-top: 0; }
   .fu .row > .check, .fu .row > h2 { grid-column: 1 / -1; }
   .fu .when { align-items: flex-start; text-align: left; }
+  #unmapped .acts { justify-content: flex-start; }
   .split, .meet, .task { grid-template-columns: minmax(0, 1fr); }
   .split { gap: 32px; margin: 32px 0; }
   .meet { gap: 24px; }

@@ -1,7 +1,8 @@
 // Markup for the read-only Phabricator copy. Nothing here changes Phabricator.
 import { diffDays } from '../../shared/dates.js';
 import { doneDate, phabPrompt } from '../../shared/phab.js';
-import { byId, esc, fmt, manualStep, plural } from './ui.js';
+import { form, title } from './forms.js';
+import { byId, esc, fmt, itemLabel, manualStep, plural } from './ui.js';
 
 const PROGRESS = /^in[ -]?progress$/i;
 
@@ -79,4 +80,49 @@ export function lastLine(item, today) {
   const days = diffDays(item.phabLast.on, today);
   const when = days <= 0 ? 'today' : days === 1 ? 'yesterday' : `on ${fmt(item.phabLast.on)}`;
   return `<p class="muted">Last update in Phabricator ${when}, ${esc(item.phabLast.task)}</p>`;
+}
+
+/** True for a Linked epic subtask with no assignee (group B). */
+const inEpic = (state, row) => state.phab.notMapped.noAssignee.some((r) => r.task === row.task);
+
+/** The projects that can take a Not mapped task: open projects on its epic, or the owner's open manual OKR projects. */
+export function pinTargets(state, row) {
+  if (inEpic(state, row)) {
+    return state.items.filter((i) => i.phabChecklist === 'epic' && i.phabTask === row.epic && !i.doneOn);
+  }
+  return state.items.filter((i) => i.okrId && !i.phabChecklist && !i.doneOn && row.engineerId !== null && i.engineerId === row.engineerId);
+}
+
+/** The Not mapped row of a task, from either group. */
+export const unmappedRow = (state, task) => [...state.phab.notMapped.outside, ...state.phab.notMapped.noAssignee].find((r) => r.task === task);
+
+/** One line about a Not mapped task: who has it, where it sits, its status. */
+export function rowMeta(state, row) {
+  const name = byId(state.engineers, row.engineerId)?.name;
+  const who = name ?? (row.assigned ? 'Assigned outside your engineers' : 'No assignee');
+  return [row.epic && `Epic ${row.epic}`, who, row.statusName].filter(Boolean).map(esc).join(' · ');
+}
+
+/** The popup that puts a Not mapped task on a project's checklist. */
+export function pinForm(state, task, kind) {
+  const row = unmappedRow(state, task), place = kind === 'turn' ? 'turn' : 'project';
+  const choices = pinTargets(state, row).map((item, n) => {
+    const done = item.steps.filter((s) => s.done).length;
+    const steps = item.steps.length ? `${done} of ${item.steps.length}` : 'No checklist';
+    return `<label class="turn"><input type="radio" name="itemId" value="${item.id}"${n ? '' : ' checked required'}><span>${esc(byId(state.engineers, item.engineerId).name)}, ${esc(itemLabel(state, item))}<small>${steps} · target ${fmt(item.currentEnd)}</small></span></label>`;
+  }).join('');
+  const legend = inEpic(state, row) ? `Projects linked to ${esc(row.epic)}` : `Open projects of ${esc(byId(state.engineers, row.engineerId)?.name)} with a manual checklist`;
+  return form('pin', task, `${title(`Add ${task} to a project`)}
+    <div class="box"><p><b>${esc(task)} ${esc(row.title)}</b></p><p class="muted">${rowMeta(state, row)}</p></div>
+    <fieldset class="turns"><legend>${legend}</legend>${choices}</fieldset>
+    <p class="muted"><small>${esc(task)} becomes a read-only step on that ${place}'s checklist. Phabricator is not changed.</small></p>`, 'Add to project');
+}
+
+/** Manage, Phabricator: which closed statuses count as done. */
+export function settingsForm(state) {
+  const { statuses, doneStatuses } = state.phab, closed = statuses.filter((s) => !s.open);
+  const boxes = closed.map((s) => `<label><input type="checkbox" name="done" value="${esc(s.value)}"${doneStatuses.includes(s.value) ? ' checked' : ''}><span>${esc(s.name)}</span></label>`).join('');
+  return form('phabSettings', null, `${title('Phabricator')}
+    <fieldset class="choice"><legend>Statuses that count as done</legend>${boxes || '<p class="muted">Read Phabricator first to see its statuses</p>'}</fieldset>
+    <p class="muted"><small>A task with a closed status that is not ticked is left out of the checklist. Changes show at once.</small></p>`, 'Save');
 }

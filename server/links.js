@@ -1,6 +1,6 @@
 // Commands that tie items to Phabricator tasks. They only write the local database.
 import { InputError, tx } from './db.js';
-import { existing, refuseSecondEpicProject } from './input.js';
+import { existing, refuseSecondEpicProject, taskNumber } from './input.js';
 
 const SOURCES = ['manual', 'epic', 'task'];
 
@@ -34,5 +34,70 @@ export function setChecklistSource(db, { id, source, epic, phabChecked }) {
     }
     db.prepare('UPDATE items SET phab_task = ?, phab_checklist = ? WHERE id = ?').run(task, source === 'manual' ? null : source, id);
     refuseSecondEpicProject(db, id);
+  });
+}
+
+/** The copied task for a T-number, or an InputError when the copy does not hold it. */
+function copied(db, value) {
+  const task = taskNumber(value, 'task');
+  const row = db.prepare('SELECT * FROM phab_tasks WHERE id = ?').get(Number(task.slice(1)));
+  if (!row) throw new InputError(`Phabricator has no task ${task}`);
+  return row;
+}
+
+/**
+ * Whether the item may hold the task by hand:
+ * an on-call turn of the owner's engineer, done or not;
+ * an open project on an epic whose tree holds the task;
+ * an open manual OKR project of the owner's engineer, for a task in no linked tree.
+ */
+function canPin(db, task, item) {
+  const owner = task.owner_phid && db.prepare('SELECT id FROM engineers WHERE phab_phid = ?').get(task.owner_phid);
+  const mine = Boolean(owner) && owner.id === item.engineer_id;
+  if (mine && existing(db, 'types', item.type_id).oncall) return true;
+  if (item.done_on) return false;
+  const inTree = (epic) => Boolean(db.prepare(`SELECT 1 FROM phab_subtasks s
+    JOIN items i ON i.phab_checklist = 'epic' AND i.phab_task = 'T' || s.epic_id
+    WHERE s.task_id = ? AND (? IS NULL OR i.phab_task = ?)`).get(task.id, epic, epic));
+  if (item.phab_checklist === 'epic') return inTree(item.phab_task);
+  return mine && item.okr_id !== null && item.phab_checklist === null && !inTree(null);
+}
+
+/** Puts a task on an item's checklist. A task has one pin, so a new one replaces the old. */
+export function pinTask(db, { task, itemId }, today) {
+  tx(db, () => {
+    const row = copied(db, task), item = existing(db, 'items', itemId);
+    if (!canPin(db, row, item)) throw new InputError('This task cannot be added to that schedule.');
+    db.prepare('INSERT OR REPLACE INTO phab_pins (task_id, item_id, created_on) VALUES (?, ?, ?)').run(row.id, item.id, today);
+  });
+}
+
+export function unpinTask(db, { task }) {
+  tx(db, () => {
+    db.prepare('DELETE FROM phab_pins WHERE task_id = ?').run(Number(taskNumber(task, 'task').slice(1)));
+  });
+}
+
+/** Hides a task from Not mapped. The owner is kept, so the task comes back when its assignee changes. */
+export function hideTask(db, { task }, today) {
+  tx(db, () => {
+    const row = copied(db, task);
+    db.prepare('INSERT OR REPLACE INTO phab_hidden (task_id, owner_phid, hidden_on) VALUES (?, ?, ?)').run(row.id, row.owner_phid, today);
+  });
+}
+
+export function unhideTask(db, { task }) {
+  tx(db, () => {
+    db.prepare('DELETE FROM phab_hidden WHERE task_id = ?').run(Number(taskNumber(task, 'task').slice(1)));
+  });
+}
+
+/** The closed statuses that count as done. The mapping reads them with the state, so no refresh is needed. */
+export function saveDoneStatuses(db, { list }) {
+  tx(db, () => {
+    if (!Array.isArray(list) || !list.length) throw new InputError('Choose at least one status.');
+    const closed = new Set(JSON.parse(db.prepare('SELECT statuses FROM phab_meta WHERE id = 1').get().statuses).filter((s) => !s.open).map((s) => s.value));
+    if (!list.every((value) => closed.has(value))) throw new InputError('Only closed statuses can count as done.');
+    db.prepare('UPDATE phab_meta SET done_statuses = ? WHERE id = 1').run(JSON.stringify([...new Set(list)]));
   });
 }

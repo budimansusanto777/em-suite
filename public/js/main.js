@@ -2,7 +2,7 @@ import { workdays } from '../../shared/calc.js';
 import { addDays, todayLocal } from '../../shared/dates.js';
 import { calendarOpen } from './calendar.js';
 import * as forms from './forms.js';
-import { epicPreview } from './phab.js';
+import { epicPreview, pinForm, settingsForm } from './phab.js';
 import { renderDashboard } from './pages/dashboard.js';
 import { renderFollow } from './pages/follow.js';
 import { renderMeet } from './pages/meet.js';
@@ -332,8 +332,15 @@ function closeDialog() {
   dialog.innerHTML = '';
   detailId = null;
   render();
+  const pinned = opener?.startsWith('[data-act="pinOpen"]');
   if (opener) $(opener)?.focus({ preventScroll: true });
   opener = null;
+  if (pinned) keepUnmappedFocus();
+}
+
+/** A row that left Not mapped takes its focused button with it, so the focus goes to the section heading. */
+function keepUnmappedFocus() {
+  if (!app.contains(document.activeElement) && !dialog.open) $('#unmapped h2')?.focus({ preventScroll: true });
 }
 dialog.addEventListener('cancel', (ev) => { // Escape
   ev.preventDefault();
@@ -377,6 +384,8 @@ const submits = {
   engineers: (v, id, form) => ['saveEngineers', { list: readRows(form, ({ active, phabUsername }) => ({ active: active !== '0', phabUsername })) }],
   semesters: (v, id, form) => ['saveSemesters', { list: readRows(form) }],
   types: (v, id, form) => ['saveTypes', { list: readRows(form, ({ away }) => ({ away: away === '1' })) }],
+  pin: (v, id, form) => ['pinTask', { task: form.dataset.id, itemId: Number(v.itemId) }],
+  phabSettings: (v, id, form) => ['saveDoneStatuses', { list: [...form.querySelectorAll('[name=done]:checked')].map((box) => box.value) }],
 };
 
 /** Keeps the old results in sight while the range is not valid. */
@@ -499,6 +508,10 @@ const actions = {
   cancelTarget: async (v) => { if (await act('cancelTarget', { id: Number(v) })) openDetail(Number(v)); },
   reopen: async (v) => { if (await act('reopenItem', { id: Number(v) })) openDetail(Number(v)); },
   phabRefresh: () => readPhab({ quiet: false }),
+  hideTask: async (v) => { if (await act('hideTask', { task: v })) keepUnmappedFocus(); },
+  unhideTask: async (v) => { if (await act('unhideTask', { task: v })) keepUnmappedFocus(); },
+  pinOpen: (v) => open(pinForm(state, v, 'project')),
+  phabSettings: () => open(settingsForm(state)),
   seeUnmapped: () => {
     toUnmapped = true;
     if (page !== 'timeline') location.hash = 'timeline'; // showPage closes the dialog, then scrolls.

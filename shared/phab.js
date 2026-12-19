@@ -82,7 +82,8 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
       if (leafEpics.length && leafEpics.every((e) => engineerId === undefined || !hasProject.has(`${engineerId}:${e}`))) noAssignee.push(row(task, leafEpics[0]));
     } else if (engineerId !== undefined && !itemTasks.has(task.id)) outside.push(row(task));
   }
-  const hiddenRows = hidden.filter((h) => taskById.has(h.taskId)).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));
+  // A hidden task that was closed since needs no attention, so it is not listed.
+  const hiddenRows = hidden.filter((h) => taskById.get(h.taskId)?.open).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));
   return { steps, last, notMapped: { outside: order(outside), noAssignee: order(noAssignee), hidden: order(hiddenRows) } };
 }
 
