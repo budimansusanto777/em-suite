@@ -29,7 +29,7 @@ Bars read the same way on every page. The thick vertical line is today, and the 
 - Red hatching is days past the original plan. Grey vertical hatching is a delay caused by leave or deprio.
 - Black hatching means blocked, a dashed line means deprio, and a faded bar means done.
 
-The **Dark mode** button at the top right switches the theme. The choice is remembered in that browser.
+The **Dark mode** switch under **Settings** at the top right changes the theme. The choice is remembered in that browser.
 
 ## Every week
 

@@ -47,11 +47,18 @@ nav a { display: flex; align-items: center; min-height: 44px; padding: 0 12px; b
 nav a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
 nav a:active { background: rgb(255 255 255 / .12); }
 nav a[aria-current] { border-color: #fff; color: #fff; font-weight: 600; }
-/* Header buttons: Settings and Dark mode. */
+/* The header button that opens Settings. */
 .hbtn { min-height: 44px; padding: 0 12px; border: 1px solid #82948c; border-radius: 4px; background: none; color: #fff; font: inherit; }
 .hbtn:hover { background: rgb(255 255 255 / .1); }
 .hbtn:active, .menu[open] > .hbtn { background: rgb(255 255 255 / .2); }
-header .menu { margin-right: 8px; }
+/* A switch in a menu: the label stays, the track shows the state. */
+.menu li.sep { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
+.menu .switch { justify-content: space-between; gap: 12px; }
+.switch i { position: relative; flex: none; width: 36px; height: 20px; box-sizing: border-box; border: 1px solid var(--edge); border-radius: 10px; background: var(--band); }
+.switch i::after { content: ''; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--muted); transition: left .15s; }
+.switch[aria-checked=true] i { border-color: var(--okr); background: var(--okr); }
+.switch[aria-checked=true] i::after { left: 18px; background: var(--on); }
+@media (prefers-reduced-motion: reduce) { .switch i::after { transition: none; } }
 /* The header is white on dark; the open list is a normal surface. */
 header .menu ul { color: var(--ink); }
 #notice { padding: 12px 32px; background: var(--late); color: var(--on); font-weight: 600; }

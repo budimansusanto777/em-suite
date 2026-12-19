@@ -49,8 +49,8 @@ test('the range picker marks the one in use', () => {
 test('settings live in the header on every page, not in the Timeline', () => {
   const header = readFileSync(new URL('../public/index.html', import.meta.url), 'utf8').match(/<header>.*?<\/header>/s)[0];
   const menu = header.match(/<details class="menu" id="settings"><summary class="hbtn">Settings<\/summary>.*?<\/details>/s)[0];
-  assert.deepEqual([...menu.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['engineers', 'semesters', 'types', 'phabSettings']);
-  assert.ok(header.indexOf('id="settings"') < header.indexOf('id="theme"'), 'Settings sits before Dark mode');
+  assert.deepEqual([...menu.matchAll(/data-act="(\w+)"/g)].map((m) => m[1]), ['engineers', 'semesters', 'types', 'phabSettings', 'theme']);
+  assert.match(menu, /<button type="button" class="link switch" id="theme" data-act="theme" role="switch" aria-checked="false"><span>Dark mode<\/span>/);
   assert.doesNotMatch(renderTimeline(sampleState(), VIEW, TODAY), /class="menu"|Manage/);
 });
 

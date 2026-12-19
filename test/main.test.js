@@ -80,11 +80,11 @@ test('the menu holds links, and the page follows the address', async () => {
 
 test('the theme switches and is remembered', async () => {
   const root = document.documentElement;
-  assert.equal(page['#theme'].textContent, 'Dark mode');
+  assert.equal(page['#theme'].ariaChecked, 'false');
   await click('theme');
-  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['dark', 'dark', 'Light mode']);
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].ariaChecked], ['dark', 'dark', 'true']);
   await click('theme');
-  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].textContent], ['light', 'light', 'Dark mode']);
+  assert.deepEqual([root.dataset.theme, saved.get('theme'), page['#theme'].ariaChecked], ['light', 'light', 'false']);
 });
 
 test('changing one field clears the error on another field in the same form', async () => {

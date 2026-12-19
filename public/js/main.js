@@ -212,7 +212,7 @@ function showUnmapped() {
 
 function showTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $('#theme').textContent = theme === 'dark' ? 'Light mode' : 'Dark mode';
+  $('#theme').ariaChecked = String(theme === 'dark');
 }
 showTheme(localStorage.getItem('theme') === 'dark' ? 'dark' : 'light');
 
@@ -583,7 +583,8 @@ document.addEventListener('keydown', (ev) => {
 
 document.addEventListener('click', async (ev) => {
   const menu = $('.menu[open]');
-  if (menu && !ev.target.closest('.menu summary')) menu.open = false;
+  // The Dark mode switch keeps the menu open, so the change can be undone at once.
+  if (menu && !ev.target.closest('.menu summary, .switch')) menu.open = false;
   const el = ev.target.closest('[data-act]');
   if (!el || el.dataset.busy) return;
   // The second click of a double click lands on the next meeting's button, and closing cannot be undone.
