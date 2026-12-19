@@ -94,7 +94,7 @@ export function phabPrompt(item, today) {
   const linked = item.steps.filter((s) => s.phab);
   if (!item.doneOn && linked.length && item.steps.every((s) => s.done)) {
     const dates = linked.map((s) => s.phab.resolvedOn).filter(Boolean).sort();
-    return { kind: 'resolved', on: dates.at(-1) ?? item.phabLast?.on ?? today, count: item.steps.length };
+    return { kind: 'resolved', on: dates.at(-1) ?? item.phabLast?.on ?? today, count: linked.length };
   }
   if (item.phabLast && statusOf(item, today) === 'Ongoing') {
     const days = diffDays(item.phabLast.on, today);
@@ -102,3 +102,10 @@ export function phabPrompt(item, today) {
   }
   return null;
 }
+
+/** The date Mark done starts at: the last Resolved date, not after today and not before the project started. */
+export const doneDate = (prompt, item, today) => {
+  if (prompt?.kind !== 'resolved') return undefined;
+  const on = prompt.on < today ? prompt.on : today;
+  return on > item.start ? on : item.start;
+};

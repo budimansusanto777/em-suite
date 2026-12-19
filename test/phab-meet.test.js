@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { emptyPhab, hold, sampleState, TODAY } from './fixture.js';
-import { phabPrompt } from '../shared/phab.js';
+import { doneDate, phabPrompt } from '../shared/phab.js';
 import { finishForm } from '../public/js/forms.js';
 import { lastLine, promptBox } from '../public/js/phab.js';
 import { renderMeet } from '../public/js/pages/meet.js';
@@ -71,4 +71,32 @@ test('mark done from the prompt starts at the resolved date', () => {
   const item = withSteps(sampleState(), [step('T1001', 'resolved', '2026-12-10')]);
   assert.match(finishForm(item, TODAY, '2026-12-10'), /name="doneOn"[^>]*value="2026-12-10"/);
   assert.match(finishForm(item, TODAY), new RegExp(`name="doneOn"[^>]*value="${TODAY}"`));
+});
+
+test('count is the Phabricator steps, and manual steps must be done too', () => {
+  const item = withSteps(sampleState(), [{ id: 1, text: 'Manual', done: true }, step('T1001', 'resolved', '2026-12-10')]);
+  assert.deepEqual(phabPrompt(item, TODAY), { kind: 'resolved', on: '2026-12-10', count: 1 });
+  item.steps[0].done = false;
+  assert.equal(phabPrompt(item, TODAY), null);
+});
+
+test('the done date is capped by today and floored at the start', () => {
+  const item = withSteps(sampleState(), [step('T1001', 'resolved', '2026-12-10')]);
+  const p = phabPrompt(item, TODAY);
+  item.start = '2026-12-12';
+  assert.equal(doneDate(p, item, TODAY), '2026-12-12');
+  assert.match(promptBox(item, TODAY, true), /data-done="2026-12-12"/);
+  item.start = '2026-12-01';
+  assert.equal(doneDate(p, item, TODAY), '2026-12-10');
+  assert.equal(doneDate({ kind: 'resolved', on: '2027-01-01', count: 1 }, item, TODAY), TODAY);
+  assert.equal(doneDate(null, item, TODAY), undefined);
+});
+
+test('resolved wins over quiet, and the quiet box shows in the 1 on 1', () => {
+  const item = withSteps(sampleState(), [step('T1001', 'resolved', '2026-12-01')], { on: '2026-12-01', task: 'T1001' });
+  assert.equal(phabPrompt(item, TODAY).kind, 'resolved');
+  const s = sampleState();
+  s.phab = { ...emptyPhab(), configured: true };
+  withSteps(s, [step('T1004', 'open')], { on: '2026-12-04', task: 'T1004' });
+  assert.match(renderMeet(s, view(), TODAY), /<div class="box"><b>No update in Phabricator for 11 days\./);
 });

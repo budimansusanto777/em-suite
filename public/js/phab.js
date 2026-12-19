@@ -1,6 +1,6 @@
 // Markup for the read-only Phabricator copy. Nothing here changes Phabricator.
 import { diffDays } from '../../shared/dates.js';
-import { phabPrompt } from '../../shared/phab.js';
+import { doneDate, phabPrompt } from '../../shared/phab.js';
 import { byId, esc, fmt, manualStep, plural } from './ui.js';
 
 const PROGRESS = /^in[ -]?progress$/i;
@@ -66,11 +66,10 @@ export function epicPreview(state, found, engineerId) {
 }
 
 /** The prompt for an item, or an empty string. In detail, a resolved prompt gets a Mark done button. */
-export function promptBox(item, today, detail = false) {
-  const p = phabPrompt(item, today);
+export function promptBox(item, today, detail = false, p = phabPrompt(item, today)) {
   if (!p) return '';
   if (p.kind === 'quiet') return `<div class="box"><b>No update in Phabricator for ${plural(p.days, 'day')}.</b> Last on ${fmt(item.phabLast.on)}, ${esc(p.task)}</div>`;
-  const button = detail ? ` <button class="btn" data-act="finishItem" data-v="${item.id}" data-done="${p.on < today ? p.on : today}">Mark done</button>` : '';
+  const button = detail ? ` <button class="btn" data-act="finishItem" data-v="${item.id}" data-done="${doneDate(p, item, today)}">Mark done</button>` : '';
   return `<div class="box act">All ${p.count} subtasks are Resolved in Phabricator, the last on ${fmt(p.on)}. Mark it done?${button}</div>`;
 }
 
