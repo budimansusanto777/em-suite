@@ -1,17 +1,22 @@
 import { isDeprio, itemLabel, meetingItems } from '../../../shared/calc.js';
+import { phabPrompt } from '../../../shared/phab.js';
 import { addDays, mondayOf, nextMeetingDate } from '../../../shared/dates.js';
 import { axis, lanes, legend, ruler } from '../axis.js';
+import { lastLine, promptBox } from '../phab.js';
 import { byId, esc, fmt, noEngineers, openMeeting, plural, progressLine, statusLine, statusText, stepList } from '../ui.js';
 
 const OUTCOMES = { ok: 'On track', late: 'Slipped', done: 'Done', done_between: 'Done outside a 1 on 1' };
 
 function task(state, meeting, item, today) {
+  const phab = state.phab.configured && item.steps.some((s) => s.phab);
+  const prompt = phab ? phabPrompt(item, today) : null;
+  const done = prompt?.kind === 'resolved' ? ` data-done="${prompt.on < today ? prompt.on : today}"` : '';
   const outcome = item.doneOn ? 'done' : meeting.topics.find((t) => t.itemId === item.id)?.outcome;
-  const button = (act, key) => `<button class="btn" data-act="${act}" data-v="${item.id}" aria-pressed="${outcome === key}" aria-label="${OUTCOMES[key]}: ${esc(item.title)}"${key === 'late' && (item.doneOn || isDeprio(item)) ? ' disabled' : ''}>${OUTCOMES[key]}</button>`;
-  return `<article class="task"><div><h3>${esc(itemLabel(state, item))}</h3><p>Target ${fmt(item.currentEnd)}. ${statusText(state, item, today)}</p>${statusLine(item, today)}${progressLine(state, item, today)}
+  const button = (act, key) => `<button class="btn" data-act="${act}" data-v="${item.id}" aria-pressed="${outcome === key}" aria-label="${OUTCOMES[key]}: ${esc(item.title)}"${key === 'done' ? done : ''}${key === 'late' && (item.doneOn || isDeprio(item)) ? ' disabled' : ''}>${OUTCOMES[key]}</button>`;
+  return `<article class="task"><div><h3>${esc(itemLabel(state, item))}</h3><p>Target ${fmt(item.currentEnd)}. ${statusText(state, item, today)}</p>${statusLine(item, today)}${progressLine(state, item, today)}${phab ? lastLine(item, today) : ''}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     <div class="group" role="group" aria-label="Outcome for ${esc(item.title)}">${button('discussOk', 'ok')}${button('target', 'late')}${button('finishItem', 'done')}</div></div>
-    <div>${stepList(item)}<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : `No Phabricator task yet. <button class="link" data-act="phab" data-v="${item.id}">Add task number</button>`}</p></div></article>`;
+    <div>${phab ? promptBox(item, today) : ''}${stepList(item)}<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : `No Phabricator task yet. <button class="link" data-act="phab" data-v="${item.id}">Add task number</button>`}</p></div></article>`;
 }
 
 function action(state, meeting, a) {

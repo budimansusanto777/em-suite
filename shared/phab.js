@@ -1,4 +1,7 @@
-import { todayLocal } from './dates.js';
+import { statusOf } from './calc.js';
+import { diffDays, todayLocal } from './dates.js';
+
+export const QUIET_DAYS = 7;
 
 const day = (iso) => todayLocal(new Date(iso));
 const num = (task) => (typeof task === 'string' && /^T\d+$/.test(task) ? Number(task.slice(1)) : null);
@@ -81,4 +84,21 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   }
   const hiddenRows = hidden.filter((h) => taskById.has(h.taskId)).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));
   return { steps, last, notMapped: { outside: order(outside), noAssignee: order(noAssignee), hidden: order(hiddenRows) } };
+}
+
+/**
+ * What the 1 on 1 and the project detail should raise: all linked work Resolved, or no update for a week.
+ * `resolved` wins over `quiet`. A done step without a close date falls back to the last update, then today.
+ */
+export function phabPrompt(item, today) {
+  const linked = item.steps.filter((s) => s.phab);
+  if (!item.doneOn && linked.length && item.steps.every((s) => s.done)) {
+    const dates = linked.map((s) => s.phab.resolvedOn).filter(Boolean).sort();
+    return { kind: 'resolved', on: dates.at(-1) ?? item.phabLast?.on ?? today, count: item.steps.length };
+  }
+  if (item.phabLast && statusOf(item, today) === 'Ongoing') {
+    const days = diffDays(item.phabLast.on, today);
+    if (days >= QUIET_DAYS) return { kind: 'quiet', days, task: item.phabLast.task };
+  }
+  return null;
 }

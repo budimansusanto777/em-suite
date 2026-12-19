@@ -465,7 +465,7 @@ const actions = {
     view.filter = view.filter === v ? null : v;
     render();
   },
-  finishItem: (v) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal())),
+  finishItem: (v, el) => open(forms.finishForm(byId(state.items, Number(v)), todayLocal(), el?.dataset.done || undefined)),
   result: (v) => open(forms.resultForm(byId(state.items, Number(v)))),
   followStatus: (v) => showFollow({ status: v }),
   followGroup: (v) => showFollow({ group: v }),

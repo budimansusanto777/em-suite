@@ -1,7 +1,7 @@
 import { isAway, isDeprio, itemLabel, openHold, PRIORITIES, statusOf, workdays } from '../../shared/calc.js';
 import { addDays, addWeekdays } from '../../shared/dates.js';
 import { ruler, spanOf, staticBar, track } from './axis.js';
-import { phabSection } from './phab.js';
+import { lastLine, phabSection, promptBox } from './phab.js';
 import {
   allFollowUps, byId, dueText, esc, fmt, followCheck, followPeople, okrName, opts, progressLine, projectsOf, resultText, statusLine, statusText, stepCount, stepList,
 } from './ui.js';
@@ -93,6 +93,7 @@ export function itemDetail(state, item, today, now = Date.now()) {
   const ax = spanOf([item], today), board = `<div class="board one"><div class="row ruler">${ruler(ax)}</div><div class="row">${track(ax, staticBar(state, item, ax))}</div></div>`;
   const planned = !item.doneOn && !isDeprio(item), undo = planned && activeHistory(item).length;
   const linked = configured(state) && item.phabChecklist;
+  const shows = configured(state) && item.steps.some((s) => s.phab);
   // Without settings a linked item cannot change its task here (setPhabTask refuses it), so it gets no button.
   const taskLine = linked ? '' : item.phabChecklist ? `<p class="muted">Phabricator ${esc(item.phabTask)}</p>`
     : `<p class="muted">${item.phabTask ? `Phabricator ${esc(item.phabTask)}` : 'No Phabricator task yet'}. <button class="link" data-act="phab" data-v="${item.id}">${item.phabTask ? 'Change task number' : 'Add task number'}</button></p>`;
@@ -100,7 +101,7 @@ export function itemDetail(state, item, today, now = Date.now()) {
     ? button('finishItem', 'Change done date') + button('reopen', 'Reopen')
     : button('finishItem', 'Mark done') + (planned ? button('target', 'Change target', true) : '');
   return `${head}${okr ? `<p>Part of ${esc(okrName(okr))}</p><p>Priority: ${PRIORITIES[item.priority]}</p>` : ''}
-    ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${board}
+    ${statusLine(item, today)}<p>${statusText(state, item, today)}</p>${progressLine(state, item, today)}${shows ? lastLine(item, today) + promptBox(item, today, true) : ''}${board}
     ${taskLine}
     ${item.description ? `<p class="desc">${esc(item.description)}</p>` : ''}
     ${linked ? phabSection(state, item, now) : item.steps.length ? `<h3>Checklist, ${stepCount(item)}</h3>${stepList(item)}` : ''}
@@ -146,9 +147,9 @@ ${esc(item.result)}</textarea></label>`;
 
 export const resultForm = (item) => form('result', item.id, `${title(`Result of ${item.title}`)}${resultField(item)}`, 'Save result');
 
-export const finishForm = (item, today) => form('finish', item.id, `${title(`${item.title} done`)}
+export const finishForm = (item, today, doneOn = today) => form('finish', item.id, `${title(`${item.title} done`)}
   <p class="muted">This date is used to count actual days in the Report.</p>
-  <label class="f">Done date<input type="date" name="doneOn" min="${item.start}" max="${today}" value="${item.doneOn ?? today}" required></label>
+  <label class="f">Done date<input type="date" name="doneOn" min="${item.start}" max="${today}" value="${item.doneOn ?? doneOn}" required></label>
   ${item.okrId ? `${resultField(item)}<p class="muted">You can add or change the result later.</p>` : ''}`, 'Save');
 
 export function deleteItemForm(state, item) {
