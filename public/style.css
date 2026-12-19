@@ -108,7 +108,10 @@ input[type=date]::-webkit-calendar-picker-indicator { opacity: 0; cursor: pointe
 .box.act { border-color: var(--okr); background: var(--tint-act); }
 .box.off { border-style: dashed; border-color: var(--edge); }
 .phab { margin-top: 8px; }
-.phab li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 40px; padding: 4px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.phab li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 40px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+/* A long title wraps in its own column, so the status stays on the right of its first line. */
+.phab li > :first-child { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.phab li > :not(:only-child):last-child { flex: none; }
 .phab li:first-child { border-top: 0; }
 .phab .acts { align-items: center; gap: 0 12px; }
 .tag { padding: 4px 8px; border-radius: 4px; font-size: 13px; white-space: nowrap; background: var(--open-bg); color: var(--ink); }
