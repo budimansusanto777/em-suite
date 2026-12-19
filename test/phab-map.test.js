@@ -169,3 +169,25 @@ test('a manual item with no pins keeps its manual steps through readState', () =
   `);
   assert.deepEqual(readState(db).items[0].steps.map((s) => s.text), ['Manual']);
 });
+
+test('group B leaves out a leaf that is an item task', () => {
+  const w = world({
+    items: [{ id: 1, engineerId: 1, phabTask: 'T1000', phabChecklist: 'epic', steps: [] }, { id: 2, engineerId: 2, phabTask: 'T2001', phabChecklist: 'task', steps: [] }],
+    tasks: [task(1000), task(2001)], subtasks: [leaf(2001)],
+  });
+  assert.deepEqual(mapPhab(w).notMapped.noAssignee, []);
+});
+
+test('an epic leaf that is an adhoc task counts on the adhoc only', () => {
+  const w = world();
+  w.items.push({ id: 2, engineerId: 1, phabTask: 'T1002', phabChecklist: 'task', steps: [] });
+  const { steps } = mapPhab(w);
+  assert.deepEqual(ids(steps.get(1)), ['T1001']);
+  assert.deepEqual(ids(steps.get(2)), ['T1002']);
+});
+
+test('a plain task link does not take a leaf off the epic checklist', () => {
+  const w = world();
+  w.items.push({ id: 2, engineerId: 1, phabTask: 'T1002', phabChecklist: null, steps: [] });
+  assert.deepEqual(ids(mapPhab(w).steps.get(1)), ['T1001', 'T1002']);
+});

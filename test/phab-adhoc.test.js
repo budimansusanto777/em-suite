@@ -101,3 +101,19 @@ test('an adhoc from a task has that task as its checklist', async () => {
   assert.deepEqual(state.items[0].steps.map((s) => s.id), ['T1101']);
   assert.deepEqual(state.phab.notMapped.outside, []);
 });
+
+test('a task already on a schedule cannot become a second adhoc', async () => {
+  fake = await startFakePhab({ users: [{ username: 'engineer.a', phid: A }], tasks: TASKS });
+  db = openDb(join(dir, 'a.db'));
+  server = createApp(db, { now: () => new Date(2026, 11, 15, 9), phab: { url: fake.url, token: 'test-token-not-real' } });
+  await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  port = server.address().port;
+  await send('saveEngineers', { list: [{ name: 'A', active: true, meetingDate: '2026-12-15', phabUsername: 'engineer.a' }] });
+  const adhoc = (await call('GET', '/api/state')).json().types.find((t) => !t.builtin && !t.away && !t.oncall);
+  const args = { typeId: adhoc.id, engineerId: 1, title: 'Double callbacks', start: '2026-12-14', end: '2026-12-31', fromTask: 'T1101' };
+  assert.equal((await send('addItem', args)).status, 200);
+  const again = await send('addItem', args);
+  assert.equal(again.status, 400);
+  assert.deepEqual(again.json(), { error: 'This task is already on a schedule.' });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM items').get().n, 1);
+});

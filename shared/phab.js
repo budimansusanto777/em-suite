@@ -29,6 +29,8 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
     for (const s of rows) treeEpic.set(s.taskId, [...(treeEpic.get(s.taskId) ?? []), epic]);
   }
   const itemTasks = new Set(items.map((i) => num(i.phabTask)).filter((n) => n !== null));
+  // A task that is an item's own checklist counts there only, never also as an epic leaf.
+  const ownTasks = new Set(items.filter((i) => i.phabChecklist === 'task').map((i) => num(i.phabTask)).filter((n) => n !== null));
 
   const toStep = (task) => ({
     id: `T${task.id}`, text: task.title, done: done.has(task.status),
@@ -45,7 +47,7 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
     const taskIds = [];
     if (item.phabChecklist === 'epic') {
       const phid = engineers.find((e) => e.id === item.engineerId)?.phid;
-      for (const id of leavesOf.get(num(item.phabTask)) ?? []) if (phid && taskById.get(id)?.ownerPhid === phid) taskIds.push(id);
+      for (const id of leavesOf.get(num(item.phabTask)) ?? []) if (phid && !ownTasks.has(id) && taskById.get(id)?.ownerPhid === phid) taskIds.push(id);
     } else if (item.phabChecklist === 'task') {
       const id = num(item.phabTask);
       if (id !== null) taskIds.push(id);
@@ -75,12 +77,13 @@ export function mapPhab({ engineers, items, tasks, subtasks, pins, hidden, doneS
   const outside = [];
   const noAssignee = [];
   for (const task of tasks) {
-    if (!task.open || hiddenIds.has(task.id) || pinned.has(task.id)) continue;
+    // A task that is an item's own task is on a schedule already, in either group.
+    if (!task.open || hiddenIds.has(task.id) || pinned.has(task.id) || itemTasks.has(task.id)) continue;
     const engineerId = engineerByPhid.get(task.ownerPhid);
     if (treeEpic.has(task.id)) {
       const leafEpics = treeEpic.get(task.id).filter((e) => leafSet.get(e).has(task.id));
       if (leafEpics.length && leafEpics.every((e) => engineerId === undefined || !hasProject.has(`${engineerId}:${e}`))) noAssignee.push(row(task, leafEpics[0]));
-    } else if (engineerId !== undefined && !itemTasks.has(task.id)) outside.push(row(task));
+    } else if (engineerId !== undefined) outside.push(row(task));
   }
   // A hidden task that was closed since needs no attention, so it is not listed.
   const hiddenRows = hidden.filter((h) => taskById.get(h.taskId)?.open).map((h) => ({ ...row(taskById.get(h.taskId)), hiddenOn: h.hiddenOn }));

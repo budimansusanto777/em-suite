@@ -108,6 +108,10 @@ export function addItem(db, args) {
     range(start, end, 'end');
     const c = content(db, type, args);
     const link = newLink(type, args);
+    // A second click on Make adhoc must not add the same task twice.
+    if (link?.checklist === 'task' && db.prepare('SELECT 1 FROM items WHERE phab_task = ?').get(link.task)) {
+      throw new InputError('This task is already on a schedule.');
+    }
     const { lastInsertRowid } = db.prepare(`
       INSERT INTO items (type_id, okr_id, title, engineer_id, description, start, planned_end, current_end, estimate, priority, phab_task, phab_checklist)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
