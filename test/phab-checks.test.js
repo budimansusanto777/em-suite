@@ -319,3 +319,53 @@ test('Edit with a blank epic unlinks a manual checklist and is refused for an ep
   assert.equal(unlinked.json().items[0].phabTask, null);
   assert.equal(unlinked.json().items[0].phabChecklist, null);
 });
+
+test('a save that keeps the epic does not read Phabricator again', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, epic: 'T1000' })).json().items[0];
+  const before = fake.calls.length;
+  const res = await send('updateItem', edit(item, { title: 'P2', epic: 'T1000', checklist: 'epic' }));
+  assert.equal(res.status, 200);
+  assert.equal(res.json().items[0].title, 'P2');
+  assert.deepEqual(fake.calls.slice(before), []);
+  const same = await send('setChecklistSource', { id: item.id, source: 'epic', epic: 'T1000' });
+  assert.equal(same.status, 200);
+  assert.deepEqual(fake.calls.slice(before), []);
+});
+
+test('a save that changes the epic reads Phabricator again', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, epic: 'T1000' })).json().items[0];
+  const before = fake.calls.length;
+  const res = await send('updateItem', edit(item, { epic: 'T2000', checklist: 'epic' }));
+  assert.equal(res.status, 200);
+  assert.ok(fake.calls.slice(before).some((c) => c.method === 'edge.search'), 'the new tree is read');
+});
+
+test('a browser cannot claim the link changed', async () => {
+  await start();
+  await engineerAndOkr();
+  const item = (await send('addItem', { ...PROJECT, epic: 'T1000' })).json().items[0];
+  const before = fake.calls.length;
+  await send('updateItem', edit(item, { epic: 'T1000', checklist: 'epic', phabLinkChanged: true }));
+  assert.deepEqual(fake.calls.slice(before), []);
+});
+
+test('args that are not an object are refused', async () => {
+  await start();
+  for (const args of [[1, 2], 'x', 5]) {
+    const res = await send('updateItem', args);
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.json(), { error: 'The request could not be read.' });
+  }
+});
+
+test('the preview refuses another origin', async () => {
+  await start();
+  const res = await call('GET', '/api/phab/task?id=T1000', { headers: { Origin: 'http://evil.example' } });
+  assert.equal(res.status, 403);
+  assert.deepEqual(fake.calls, []);
+  assert.equal((await call('GET', '/api/phab/task?id=T1000', { headers: { Origin: `http://localhost:${port}` } })).status, 200);
+});

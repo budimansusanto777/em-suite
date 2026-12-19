@@ -51,19 +51,19 @@ async function readBody(req) {
 }
 
 /**
- * The args of a command. `phabChecked` is only ever set by a Phabricator check, never by the browser.
+ * The args of a command. `phabChecked` and `phabLinkChanged` are only ever set by a Phabricator check, never by the browser.
  * The checks read Phabricator here, before the transaction, because no network call may run inside one.
  */
 async function checkedArgs(db, phab, body) {
   if (!COMMANDS.has(body?.name)) throw new HttpError(400, 'Unknown command.');
   const raw = body.args ?? {};
-  const args = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw, phabChecked: false } : raw;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'The request could not be read.');
+  const args = { ...raw, phabChecked: false, phabLinkChanged: false };
   return phab && CHECKS[body.name] ? CHECKS[body.name](db, phab, args) : args;
 }
 
-/** True when the command may have linked a checklist that the copy does not hold yet. */
-const needsRefresh = (name, args) => REFRESH_AFTER.has(name) && args?.phabChecked === true
-  && Boolean(args.epic || args.fromTask || ['epic', 'task'].includes(args.checklist ?? args.source));
+/** True when the command linked a checklist that the copy may not hold yet. */
+const needsRefresh = (name, args) => REFRESH_AFTER.has(name) && args.phabChecked === true && args.phabLinkChanged === true;
 
 function run(db, body, args, today) {
   const command = COMMANDS.get(body.name);
@@ -75,9 +75,16 @@ function run(db, body, args, today) {
   });
 }
 
+/** Refuses a request sent from another page. With `required`, a request with no origin is refused too. */
+function checkOrigin(req, hosts, required) {
+  const { origin } = req.headers;
+  if (origin === undefined && !required) return;
+  if (!hosts.some((host) => origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
+}
+
 /** Writes only come from this app's own page, as JSON. */
 function checkWrite(req, hosts) {
-  if (!hosts.some((host) => req.headers.origin === `http://${host}`)) throw new HttpError(403, 'This request origin is not allowed.');
+  checkOrigin(req, hosts, true);
   if (!/^application\/json\b/i.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'The body must be JSON.');
 }
 
@@ -118,6 +125,8 @@ export function createApp(db, { now = () => new Date(), phab = null } = {}) {
       return { json: readState(db, { configured: Boolean(phab) }) };
     }
     if (req.method === 'GET' && req.url.startsWith('/api/phab/task?')) {
+      // This read reaches Phabricator, so another page must not start it.
+      checkOrigin(req, hosts, false);
       if (!phab) throw new HttpError(400, 'Phabricator is not set up.');
       try {
         return { json: await previewEpic(phab, new URLSearchParams(req.url.slice(req.url.indexOf('?') + 1)).get('id')) };

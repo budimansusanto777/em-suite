@@ -56,14 +56,27 @@ async function saveEngineers(db, config, args) {
 }
 
 /**
+ * True when the save links a Phabricator checklist that differs from the stored one, so the copy may not hold it yet.
+ * `item` is the stored row, or undefined for a new item. A switch back to manual needs no read.
+ */
+function linkChanged(item, args, epicTask) {
+  if (!item) return Boolean(epicTask || args.fromTask);
+  const source = args.checklist ?? args.source ?? (epicTask ? 'epic' : null);
+  if (!['epic', 'task'].includes(source)) return false;
+  return source !== item.phab_checklist || (epicTask ?? item.phab_task) !== item.phab_task;
+}
+
+/**
  * An `epic` arg becomes a checked T-number, or null when blank. A missing `epic` stays missing, so the
  * command keeps the stored task. An epic already stored on the item is not read again.
+ * `phabLinkChanged` says whether the copy must be read after the save.
  */
-async function epic(db, config, args) {
-  if (args.epic === undefined) return { ...args, phabChecked: true };
-  if (blank(args.epic)) return { ...args, epic: null, phabChecked: true };
+async function epic(db, config, args, isNew) {
+  const item = !isNew && Number.isInteger(args.id) ? db.prepare('SELECT phab_task, phab_checklist FROM items WHERE id = ?').get(args.id) : undefined;
+  const checked = (task) => ({ ...args, ...(task === undefined ? {} : { epic: task }), phabChecked: true, phabLinkChanged: linkChanged(item, args, task) });
+  if (args.epic === undefined) return checked(undefined);
+  if (blank(args.epic)) return checked(null);
   const task = taskNumber(args.epic, 'epic');
-  const item = Number.isInteger(args.id) ? db.prepare('SELECT phab_task FROM items WHERE id = ?').get(args.id) : undefined;
   if (item?.phab_task !== task) {
     let found;
     try {
@@ -74,10 +87,15 @@ async function epic(db, config, args) {
     }
     if (!found) throw new InputError(`Phabricator has no task ${task}`, 'epic');
   }
-  return { ...args, epic: task, phabChecked: true };
+  return checked(task);
 }
 
-export const CHECKS = { saveEngineers, addItem: epic, updateItem: epic, setChecklistSource: epic };
+export const CHECKS = {
+  saveEngineers,
+  addItem: (db, config, args) => epic(db, config, args, true),
+  updateItem: (db, config, args) => epic(db, config, args, false),
+  setChecklistSource: (db, config, args) => epic(db, config, args, false),
+};
 
 /** Commands after which the copy is read again, so a new checklist shows at once. */
 export const REFRESH_AFTER = new Set(['addItem', 'updateItem', 'setChecklistSource']);
